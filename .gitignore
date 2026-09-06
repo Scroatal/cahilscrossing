@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.runtime/
+test-results/
+*.log
+.env
+.env.*
+!.env.example
+
+# Local Blender backups and Python caches; keep editable .blend sources.
+*.blend[0-9]*
+__pycache__/
+*.py[cod]
+
+# Local editor and operating-system files.
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

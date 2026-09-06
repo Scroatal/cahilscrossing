@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#142a24" />
+    <meta name="description" content="Catch a barra. Dodge a croc. Stitch up your mates. A multiplayer fishing party at Cahills Crossing." />
+    <title>Cahills Crossing · Just One More Cast</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <canvas id="river" aria-label="Cahills Crossing 3D fishing game"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+
+    <main id="lobby" class="lobby">
+      <header class="masthead"><span class="brand-mark">CC<span>↗</span></span><span>12°25′ S &nbsp; 132°58′ E<br><b>THE TOP END, AUSTRALIA</b></span><span class="build-tag"><i></i> THE BLENDER BUILD · 0.3</span></header>
+      <section class="intro">
+        <div class="eyebrow"><span></span> A PERFECTLY NORMAL FISHING TRIP</div>
+        <h1>CAHILLS<br><span>CROSSING</span><sup>™?*</sup></h1>
+        <div class="tagline">JUST ONE MORE CAST.</div>
+        <p class="intro-copy">Catch a barra. Dodge a croc.<br>Stitch up your mates.</p>
+        <form id="join-form" class="join-panel">
+          <div class="field-row"><label>YOUR NAME<input id="player-name" maxlength="18" placeholder="Your mates call you…" value="" autocomplete="nickname" required /></label><label>PARTY CODE<input id="room-code" maxlength="16" placeholder="Make one up" autocomplete="off" spellcheck="false" required /></label></div>
+          <button id="join-button" class="primary" type="submit"><span>WET A LINE</span><span class="arrow">↗</span></button>
+          <p class="join-note" id="join-note">Same code. Same river. Questionable company.</p>
+        </form>
+        <p id="connection-error" class="error" role="alert" hidden></p>
+        <div class="lobby-links"><a href="/assets.html" style="color:inherit;font-size:11px">ASSET SHED ↗</a><button id="how-button">HOW TO SURVIVE <span>↗</span></button><button id="sound-button" aria-pressed="false">SOUND ON</button><button id="quality-button">QUALITY: HIGH</button></div>
+      </section>
+      <aside class="location-note"><span class="coordinate">EAST ALLIGATOR RIVER</span><strong>Good fishing.<br>Terrible odds.</strong><span class="location-rule"></span><p>The fish are biting.<br>So is everything else.</p></aside>
+      <footer class="lobby-footer"><span><i class="live-dot"></i> MULTIPLAYER PARTY FISHING</span><span>FISH → BEER → BAD DECISIONS</span><span>* The crocs haven't signed anything.</span></footer>
+    </main>
+
+    <section id="hud" hidden aria-label="Game information">
+      <div class="hud-top"><div class="hud-location"><b>CAHILLS CROSSING</b><span><i class="live-dot"></i><span id="room-label">PARTY</span><span class="divider">/</span><span id="player-count">1 ANGLER</span></span></div><div class="tide-block"><span id="tide-label">INCOMING TIDE</span><b id="round-time">05:00</b><div class="tide-track"><i id="tide-fill"></i></div><span id="competition-leader" class="competition-leader">THE LEAD IS UP FOR GRABS</span></div><button id="menu-button" class="small-button">ESC <span>MENU</span></button></div>
+      <div class="hud-score"><span class="beer-icon">VB</span><div><strong id="beer-count">0</strong><span>TINNIES BANKED</span></div></div>
+      <div id="risk-panel" class="risk-panel" hidden><span id="risk-label">BANK IT OR RISK IT</span><strong id="risk-value">6 VB</strong><b id="risk-bonus">NEXT CATCH ×1.5</b><div class="risk-track"><i id="risk-heat"></i></div><p id="risk-rule">R to risk this catch. E to bank at an esky.</p></div>
+      <div id="powerup-bar" class="powerup-bar" hidden></div>
+      <div id="hotbar" class="hotbar"><button data-slot="rod"><kbd>1</kbd> ROD</button><button data-slot="spear"><kbd>2</kbd> SPEAR <b id="count-spear">0</b></button><button data-slot="turbo"><kbd>3</kbd> TURBO <b id="count-turbo">0</b></button><button data-slot="winch"><kbd>4</kbd> REEL <b id="count-winch">0</b></button><button data-slot="repellent"><kbd>5</kbd> REPEL <b id="count-repellent">0</b></button><button id="bag-button"><kbd>I</kbd> BAG</button><button id="shop-button"><kbd>B</kbd> SHOP</button></div>
+      <div id="feed" class="feed" aria-live="polite"></div>
+      <div id="crosshair" class="crosshair"><i></i></div>
+      <div id="threat" class="threat" hidden><span id="threat-direction">UNINVITED GUEST</span><strong id="threat-title">CROC INCOMING</strong><p>AIM AT THE SNOUT + <kbd>F</kbd> TO SLAP</p><div><i id="counter-window"></i></div></div>
+      <div id="toast" class="toast" role="status" hidden></div>
+      <div class="hud-bottom"><div class="vitals"><div><span>YOUR LUCK</span><b id="health-label">100%</b></div><div class="health-track"><i id="health-fill"></i></div><p><kbd>Q</kbd> CHUM <b id="bait-count">3</b><span> · </span><kbd>F</kbd> PLUGGA</p></div><div class="fishing-status"><span id="fish-state">THE RIVER'S OPEN</span><strong id="fish-prompt">Hold left mouse to cast</strong><div id="tension" class="tension-wrap" hidden><div class="tension-track"><i id="tension-fill"></i><span></span></div><div class="meter-labels"><span id="tension-caption">LINE TENSION</span><span id="tension-value">0%</span></div></div><p id="fish-help">Aim across the water. Trouble will find you.</p></div><div class="catch-pocket"><span>IN YOUR HANDS</span><strong id="held-fish">NOTHING. YET.</strong><p id="held-help">Land a fish. Find the esky.</p></div></div>
+      <div class="control-strip"><span><kbd>W A S D</kbd> MOVE</span><span><kbd>MOUSE</kbd> AIM / STEER</span><span><kbd>LMB</kbd> CAST / REEL</span><span><kbd>E</kbd> ESKY / PICK UP</span><span><kbd>R</kbd> RISK HAUL</span><span><kbd>G</kbd> THROW FISH</span><span><kbd>X</kbd> CUT LINE</span><span><kbd>V</kbd> CAMERA</span><span><kbd>TAB</kbd> SCORES</span></div>
+    </section>
+
+    <section id="pause" class="modal-backdrop" hidden><div class="menu-card"><span class="eyebrow">THE CROCS DON'T PAUSE</span><h2>TAKING A<br>BREATHER?</h2><p>The river keeps going while you're here.</p><button id="resume-button" class="primary">BACK TO THE BANK <span>↗</span></button><button id="invite-button" class="secondary">COPY PARTY LINK <span>↗</span></button><p id="invite-feedback" class="muted"></p><label class="toggle"><input id="drag-look" type="checkbox" /> Drag right mouse to look (no mouse capture)</label><button id="camera-button" class="secondary">VIEW: FIRST PERSON · V</button><button id="pause-how" class="text-button">VIEW CONTROLS</button><a class="text-button fleet-link" href="/fleet.html" target="_blank" rel="noopener">VIEW THE VEHICLE FLEET ↗</a><button id="leave-button" class="text-button">LEAVE THE RIVER</button></div></section>
+
+    <section id="help" class="modal-backdrop" hidden><div class="help-card"><button id="close-help" class="close-button" aria-label="Close instructions">×</button><span class="eyebrow">A VERY BRIEF SURVIVAL GUIDE</span><h2>FISH. FLEE.<br>REPEAT.</h2><div class="help-grid"><article><b>01 / WET A LINE</b><p>Look across the river. Hold left mouse to charge your cast, then release. Wait for the bite.</p></article><article><b>02 / BRING IT HOME</b><p>Hold left mouse to reel. Release when tension gets high. Move and aim sideways to steer your fish towards a mate.</p></article><article><b>03 / PAY THE RIVER TAX</b><p>Crocs lurk below the muddy water. When one erupts, aim at its snout and press <kbd>F</kbd> to slap. <kbd>Space</kbd> punches. Miss and it can grab you, drag you under, and send you back to the bank. Banked beer stays yours.</p></article><article><b>04 / GET YOUR TINNIES</b><p>Press <kbd>E</kbd> at an esky to bank your haul. Or <kbd>R</kbd> with a landed fish to risk it and cast again: the next catch pays ×1.5, then ×2, up to ×3. Crocs take more interest. A lost catch, broken/cut line or capture wipes the unbanked haul. <kbd>G</kbd> throws your fish.</p></article><article><b>05 / BE A BAD MATE</b><p><kbd>Q</kbd> throws chum towards your aim. Crocs investigate it. Drag fish past your opponents or throw a catch at their feet. This can backfire.</p></article><article><b>06 / BRING COMPANY</b><p>Share the party code and this server's address. Your room supports up to 16 players in this prototype. Bigger parties are on the roadmap.</p></article><article><b>07 / PACK SOME BAD IDEAS</b><p><kbd>B</kbd> shops at the esky. <kbd>I</kbd> opens your bag. <kbd>1</kbd> equips the rod; <kbd>2</kbd> equips a spear. Hold and release left mouse to throw. <kbd>3</kbd>, <kbd>4</kbd> and <kbd>5</kbd> use turbo thongs, power reel and repellent. <kbd>V</kbd> switches camera.</p></article><article><b>08 / WATCH THE TOURISTS</b><p>Crocs sometimes grab tourists from passing 4WDs and tour buses and send their gear flying. High tide brings more trouble. Walk over dropped loot to store it in your bag. Grab it before your mates do.</p></article></div><p class="help-footer">A fictional fishing farce inspired by Cahills Crossing. Currently a desktop keyboard-and-mouse prototype.</p></div></section>
+    <section id="scoreboard" class="modal-backdrop" hidden><div class="score-card"><span class="eyebrow">BRAGGING RIGHTS</span><h2>THE BEER<br>ECONOMY.</h2><div class="score-heading"><span>ANGLER</span><span>TINNIES</span></div><ol id="score-list"></ol><p class="muted">Bank your fish at an esky. Biggest beer stash wins the brag.</p><button id="close-scores" class="text-button">BACK TO FISHING</button></div></section>
+    <div id="damage-flash" aria-hidden="true"></div>
+    <section id="bag" class="modal-backdrop" hidden><div class="bag-card"><button id="close-bag" class="close-button" aria-label="Close inventory">×</button><span class="eyebrow">PACKED FOR A PERFECTLY NORMAL TRIP</span><h2 id="bag-title">YOUR GEAR.</h2><p id="bag-intro">Number keys equip your rod or spear and activate your power-ups.</p><div id="bag-items" class="bag-items"></div><p id="shop-wallet" class="muted"></p><p class="muted">The river keeps moving. Bank your fish at an esky with E.</p></div></section>
+    <div class="submersion" aria-hidden="true"></div>
+    <div id="capture-status" class="capture-status" role="status" hidden><strong id="capture-title">GOT YOU.</strong><p id="capture-help">That was not a log.</p></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

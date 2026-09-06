@@ -1,0 +1,552 @@
+{
+  "version": "2026-09-06.1",
+  "generator": "Blender 5.1.2",
+  "coordinates": "metres, Y up, forward -Z",
+  "license": "Original project assets; no third-party model content",
+  "assets": [
+    {
+      "id": "fish_barra",
+      "kind": "fish",
+      "url": "/assets/blender/fish_barra.glb",
+      "source": "art/blender/fish_barra.blend",
+      "triangles": 6236,
+      "bones": 6,
+      "animations": [
+        "flop",
+        "held",
+        "idle",
+        "struggle",
+        "swim"
+      ],
+      "bytes": 559008,
+      "status": "built"
+    },
+    {
+      "id": "croc_olive",
+      "kind": "crocodile",
+      "url": "/assets/blender/croc_olive.glb",
+      "source": "art/blender/croc_olive.blend",
+      "triangles": 19220,
+      "bones": 11,
+      "animations": [
+        "bite",
+        "crawl",
+        "death_roll",
+        "idle",
+        "lunge",
+        "retreat",
+        "swim"
+      ],
+      "bytes": 1768936,
+      "status": "built"
+    },
+    {
+      "id": "angler_bush",
+      "kind": "character",
+      "url": "/assets/blender/angler_bush.glb",
+      "source": "art/blender/angler_bush.blend",
+      "triangles": 10800,
+      "bones": 15,
+      "animations": [
+        "cast",
+        "celebrate",
+        "grabbed",
+        "idle",
+        "panic",
+        "reel",
+        "run",
+        "slap",
+        "walk"
+      ],
+      "bytes": 1435480,
+      "status": "built"
+    },
+    {
+      "id": "rod_spin",
+      "kind": "rod",
+      "url": "/assets/blender/rod_spin.glb",
+      "source": "art/blender/rod_spin.blend",
+      "triangles": 7556,
+      "bones": 6,
+      "animations": [
+        "flex",
+        "idle",
+        "reel"
+      ],
+      "bytes": 531476,
+      "status": "built"
+    },
+    {
+      "id": "fish_mullet",
+      "kind": "fish",
+      "url": "/assets/blender/fish_mullet.glb",
+      "source": "art/blender/fish_mullet.blend",
+      "triangles": 6584,
+      "bones": 6,
+      "animations": [
+        "flop",
+        "held",
+        "idle",
+        "struggle",
+        "swim"
+      ],
+      "bytes": 568864,
+      "status": "built"
+    },
+    {
+      "id": "fish_trophy",
+      "kind": "fish",
+      "url": "/assets/blender/fish_trophy.glb",
+      "source": "art/blender/fish_trophy.blend",
+      "triangles": 6344,
+      "bones": 6,
+      "animations": [
+        "flop",
+        "held",
+        "idle",
+        "struggle",
+        "swim"
+      ],
+      "bytes": 569664,
+      "status": "built"
+    },
+    {
+      "id": "fish_jack",
+      "kind": "fish",
+      "url": "/assets/blender/fish_jack.glb",
+      "source": "art/blender/fish_jack.blend",
+      "triangles": 6236,
+      "bones": 6,
+      "animations": [
+        "flop",
+        "held",
+        "idle",
+        "struggle",
+        "swim"
+      ],
+      "bytes": 551636,
+      "status": "built"
+    },
+    {
+      "id": "fish_threadfin",
+      "kind": "fish",
+      "url": "/assets/blender/fish_threadfin.glb",
+      "source": "art/blender/fish_threadfin.blend",
+      "triangles": 6672,
+      "bones": 6,
+      "animations": [
+        "flop",
+        "held",
+        "idle",
+        "struggle",
+        "swim"
+      ],
+      "bytes": 586864,
+      "status": "built"
+    },
+    {
+      "id": "croc_dark",
+      "kind": "crocodile",
+      "url": "/assets/blender/croc_dark.glb",
+      "source": "art/blender/croc_dark.blend",
+      "triangles": 19220,
+      "bones": 11,
+      "animations": [
+        "bite",
+        "crawl",
+        "death_roll",
+        "idle",
+        "lunge",
+        "retreat",
+        "swim"
+      ],
+      "bytes": 1754712,
+      "status": "built"
+    },
+    {
+      "id": "croc_scarred",
+      "kind": "crocodile",
+      "url": "/assets/blender/croc_scarred.glb",
+      "source": "art/blender/croc_scarred.blend",
+      "triangles": 19396,
+      "bones": 11,
+      "animations": [
+        "bite",
+        "crawl",
+        "death_roll",
+        "idle",
+        "lunge",
+        "retreat",
+        "swim"
+      ],
+      "bytes": 1789048,
+      "status": "built"
+    },
+    {
+      "id": "angler_sport",
+      "kind": "character",
+      "url": "/assets/blender/angler_sport.glb",
+      "source": "art/blender/angler_sport.blend",
+      "triangles": 11056,
+      "bones": 15,
+      "animations": [
+        "cast",
+        "celebrate",
+        "grabbed",
+        "idle",
+        "panic",
+        "reel",
+        "run",
+        "slap",
+        "walk"
+      ],
+      "bytes": 1437604,
+      "status": "built"
+    },
+    {
+      "id": "tourist",
+      "kind": "character",
+      "url": "/assets/blender/tourist.glb",
+      "source": "art/blender/tourist.blend",
+      "triangles": 11212,
+      "bones": 15,
+      "animations": [
+        "cast",
+        "celebrate",
+        "grabbed",
+        "idle",
+        "panic",
+        "reel",
+        "run",
+        "slap",
+        "walk"
+      ],
+      "bytes": 1695376,
+      "status": "built"
+    },
+    {
+      "id": "rod_baitcaster",
+      "kind": "rod",
+      "url": "/assets/blender/rod_baitcaster.glb",
+      "source": "art/blender/rod_baitcaster.blend",
+      "triangles": 5684,
+      "bones": 6,
+      "animations": [
+        "flex",
+        "idle",
+        "reel"
+      ],
+      "bytes": 255508,
+      "status": "built"
+    },
+    {
+      "id": "rod_estuary",
+      "kind": "rod",
+      "url": "/assets/blender/rod_estuary.glb",
+      "source": "art/blender/rod_estuary.blend",
+      "triangles": 7556,
+      "bones": 6,
+      "animations": [
+        "flex",
+        "idle",
+        "reel"
+      ],
+      "bytes": 320104,
+      "status": "built"
+    },
+    {
+      "id": "esky",
+      "kind": "equipment",
+      "url": "/assets/blender/esky.glb",
+      "source": "art/blender/esky.blend",
+      "triangles": 588,
+      "bones": 2,
+      "animations": [
+        "close",
+        "idle",
+        "open"
+      ],
+      "bytes": 60664,
+      "status": "built"
+    },
+    {
+      "id": "thong",
+      "kind": "equipment",
+      "url": "/assets/blender/thong.glb",
+      "source": "art/blender/thong.blend",
+      "triangles": 1012,
+      "bones": 0,
+      "animations": [],
+      "bytes": 30396,
+      "status": "built"
+    },
+    {
+      "id": "spear",
+      "kind": "equipment",
+      "url": "/assets/blender/spear.glb",
+      "source": "art/blender/spear.blend",
+      "triangles": 2210,
+      "bones": 0,
+      "animations": [],
+      "bytes": 293640,
+      "status": "built"
+    },
+    {
+      "id": "can",
+      "kind": "equipment",
+      "url": "/assets/blender/can.glb",
+      "source": "art/blender/can.blend",
+      "triangles": 424,
+      "bones": 0,
+      "animations": [],
+      "bytes": 15684,
+      "status": "built"
+    },
+    {
+      "id": "repellent",
+      "kind": "equipment",
+      "url": "/assets/blender/repellent.glb",
+      "source": "art/blender/repellent.blend",
+      "triangles": 292,
+      "bones": 0,
+      "animations": [],
+      "bytes": 17384,
+      "status": "built"
+    },
+    {
+      "id": "bait_tub",
+      "kind": "equipment",
+      "url": "/assets/blender/bait_tub.glb",
+      "source": "art/blender/bait_tub.blend",
+      "triangles": 184,
+      "bones": 0,
+      "animations": [],
+      "bytes": 8828,
+      "status": "built"
+    },
+    {
+      "id": "bucket",
+      "kind": "equipment",
+      "url": "/assets/blender/bucket.glb",
+      "source": "art/blender/bucket.blend",
+      "triangles": 424,
+      "bones": 0,
+      "animations": [],
+      "bytes": 15936,
+      "status": "built"
+    },
+    {
+      "id": "power_reel",
+      "kind": "equipment",
+      "url": "/assets/blender/power_reel.glb",
+      "source": "art/blender/power_reel.blend",
+      "triangles": 2312,
+      "bones": 0,
+      "animations": [],
+      "bytes": 67876,
+      "status": "built"
+    },
+    {
+      "id": "tackle_box",
+      "kind": "equipment",
+      "url": "/assets/blender/tackle_box.glb",
+      "source": "art/blender/tackle_box.blend",
+      "triangles": 368,
+      "bones": 0,
+      "animations": [],
+      "bytes": 27192,
+      "status": "built"
+    },
+    {
+      "id": "float",
+      "kind": "equipment",
+      "url": "/assets/blender/float.glb",
+      "source": "art/blender/float.blend",
+      "triangles": 924,
+      "bones": 0,
+      "animations": [],
+      "bytes": 27616,
+      "status": "built"
+    },
+    {
+      "id": "lure",
+      "kind": "equipment",
+      "url": "/assets/blender/lure.glb",
+      "source": "art/blender/lure.blend",
+      "triangles": 1028,
+      "bones": 0,
+      "animations": [],
+      "bytes": 33612,
+      "status": "built"
+    },
+    {
+      "id": "chum",
+      "kind": "equipment",
+      "url": "/assets/blender/chum.glb",
+      "source": "art/blender/chum.blend",
+      "triangles": 1540,
+      "bones": 0,
+      "animations": [],
+      "bytes": 42076,
+      "status": "built"
+    },
+    {
+      "id": "turbo",
+      "kind": "equipment",
+      "url": "/assets/blender/turbo.glb",
+      "source": "art/blender/turbo.blend",
+      "triangles": 2024,
+      "bones": 0,
+      "animations": [],
+      "bytes": 58608,
+      "status": "built"
+    },
+    {
+      "id": "hand_right",
+      "kind": "equipment",
+      "url": "/assets/blender/hand_right.glb",
+      "source": "art/blender/hand_right.blend",
+      "triangles": 748,
+      "bones": 1,
+      "animations": [
+        "idle"
+      ],
+      "bytes": 472784,
+      "status": "built"
+    },
+    {
+      "id": "hand_left",
+      "kind": "equipment",
+      "url": "/assets/blender/hand_left.glb",
+      "source": "art/blender/hand_left.blend",
+      "triangles": 748,
+      "bones": 1,
+      "animations": [
+        "idle"
+      ],
+      "bytes": 472764,
+      "status": "built"
+    },
+    {
+      "id": "tree_paperbark",
+      "kind": "vegetation",
+      "url": "/assets/blender/tree_paperbark.glb",
+      "source": "art/blender/tree_paperbark.blend",
+      "triangles": 620,
+      "bones": 0,
+      "animations": [],
+      "bytes": 293964,
+      "status": "built"
+    },
+    {
+      "id": "tree_palm",
+      "kind": "vegetation",
+      "url": "/assets/blender/tree_palm.glb",
+      "source": "art/blender/tree_palm.blend",
+      "triangles": 1052,
+      "bones": 0,
+      "animations": [],
+      "bytes": 526760,
+      "status": "built"
+    },
+    {
+      "id": "tree_pandanus",
+      "kind": "vegetation",
+      "url": "/assets/blender/tree_pandanus.glb",
+      "source": "art/blender/tree_pandanus.blend",
+      "triangles": 1360,
+      "bones": 0,
+      "animations": [],
+      "bytes": 539820,
+      "status": "built"
+    },
+    {
+      "id": "reeds",
+      "kind": "vegetation",
+      "url": "/assets/blender/reeds.glb",
+      "source": "art/blender/reeds.blend",
+      "triangles": 768,
+      "bones": 0,
+      "animations": [],
+      "bytes": 245800,
+      "status": "built"
+    },
+    {
+      "id": "grass",
+      "kind": "vegetation",
+      "url": "/assets/blender/grass.glb",
+      "source": "art/blender/grass.blend",
+      "triangles": 128,
+      "bones": 0,
+      "animations": [],
+      "bytes": 213884,
+      "status": "built"
+    },
+    {
+      "id": "shrub",
+      "kind": "vegetation",
+      "url": "/assets/blender/shrub.glb",
+      "source": "art/blender/shrub.blend",
+      "triangles": 272,
+      "bones": 0,
+      "animations": [],
+      "bytes": 223332,
+      "status": "built"
+    },
+    {
+      "id": "terrain",
+      "kind": "scenery",
+      "url": "/assets/blender/terrain.glb",
+      "source": "art/blender/terrain.blend",
+      "triangles": 20788,
+      "bones": 0,
+      "animations": [],
+      "bytes": 911704,
+      "status": "built"
+    },
+    {
+      "id": "crossing",
+      "kind": "scenery",
+      "url": "/assets/blender/crossing.glb",
+      "source": "art/blender/crossing.blend",
+      "triangles": 7870,
+      "bones": 0,
+      "animations": [],
+      "bytes": 981976,
+      "status": "built"
+    },
+    {
+      "id": "lookout",
+      "kind": "scenery",
+      "url": "/assets/blender/lookout.glb",
+      "source": "art/blender/lookout.blend",
+      "triangles": 9252,
+      "bones": 0,
+      "animations": [],
+      "bytes": 1038816,
+      "status": "built"
+    },
+    {
+      "id": "supply_stall",
+      "kind": "scenery",
+      "url": "/assets/blender/supply_stall.glb",
+      "source": "art/blender/supply_stall.blend",
+      "triangles": 3632,
+      "bones": 0,
+      "animations": [],
+      "bytes": 487088,
+      "status": "built"
+    },
+    {
+      "id": "camp_details",
+      "kind": "scenery",
+      "url": "/assets/blender/camp_details.glb",
+      "source": "art/blender/camp_details.blend",
+      "triangles": 20864,
+      "bones": 0,
+      "animations": [],
+      "bytes": 1100740,
+      "status": "built"
+    }
+  ]
+}
