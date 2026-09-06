@@ -36,6 +36,7 @@ export class RiverAudio {
     source.connect(filter); filter.connect(gain); gain.connect(this.master); source.start(t, Math.random()); source.stop(t + length);
   }
   event(kind) {
+    if (['brawl', 'fishHit', 'snatch'].includes(kind)) { this.splash(.12, .5, kind === 'fishHit' ? 750 : 1700); this.tone(kind === 'snatch' ? 600 : 150, .2, .25, 'triangle', kind === 'snatch' ? 1000 : 45); return; }
     if (kind === 'bite') { this.tone(880, .09, .23, 'sine', 1200); this.tone(1175, .15, .17, 'sine', 900, .1); }
     else if (kind === 'bank') { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, .16, .2, 'sine', f, i * .09)); }
     else if (kind === 'catch') { this.splash(.3, .3); this.tone(620, .18, .15, 'triangle', 1100); }

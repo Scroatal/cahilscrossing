@@ -6,6 +6,15 @@ const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const finite = (n, fallback = 0) => typeof n === 'number' && Number.isFinite(n) ? n : fallback;
 const approach = (value, target, amount) => value < target ? Math.min(target, value + amount) : Math.max(target, value - amount);
 export const PLAYER_RADIUS = 0.35;
+export const NPC_SPEED_MULTIPLIER = 0.8;
+export const FISHING_EDGE_REACH = 0.65;
+
+/** Stand with your feet at a bank or causeway edge to lift a hooked fish. */
+export function isAtFishingEdge({ x, z }) {
+  const dry = Math.abs(x) >= 18 + PLAYER_RADIUS - 1e-6 || Math.abs(z) <= 3 - PLAYER_RADIUS + 1e-6;
+  const distanceToWater = Math.hypot(Math.max(0, Math.abs(x) - 18), Math.max(0, 3 - Math.abs(z)));
+  return dry && distanceToWater <= FISHING_EDGE_REACH;
+}
 
 /** Height of the actual solid terrain; -4 is the riverbed, not the water surface. */
 export function terrainHeight(x, z) {
@@ -17,15 +26,17 @@ export function terrainHeight(x, z) {
 export function stepPlayerMovement(state, input = {}, dt = 1 / 30) {
   dt = clamp(finite(dt, 1 / 30), 0, 0.1);
   let x = finite(state.x), z = finite(state.z), vx = finite(state.vx), vz = finite(state.vz);
-  if (state.lifeState && state.lifeState !== 'active') return { x, y: finite(state.y), z, vx: 0, vz: 0 };
+  if (state.lifeState && state.lifeState !== 'active') return { x, y: finite(state.y), z, vx: 0, vz: 0, pushX: 0, pushZ: 0 };
+  let pushX = clamp(finite(state.pushX), -20, 20), pushZ = clamp(finite(state.pushZ), -20, 20);
   const forward = clamp(finite(input.forward), -1, 1), strafe = clamp(finite(input.strafe), -1, 1);
   const yaw = finite(input.yaw, finite(state.yaw)), divisor = Math.max(1, Math.hypot(forward, strafe));
-  const speed = (state.heldFishId ? 7.8 : 8.8) * (state.speedBoost ? 1.35 : 1);
+  const speed = (state.heldFishId ? 7.8 : 8.8) * (state.speedBoost ? 1.35 : 1) * (state.isBot ? NPC_SPEED_MULTIPLIER : 1);
   const targetX = (Math.sin(yaw) * forward + Math.cos(yaw) * strafe) / divisor * speed;
   const targetZ = (-Math.cos(yaw) * forward + Math.sin(yaw) * strafe) / divisor * speed;
   const acceleration = forward || strafe ? 80 : 95;
   vx = approach(vx, targetX, acceleration * dt); vz = approach(vz, targetZ, acceleration * dt);
-  let nextX = clamp(x + vx * dt, -36, 36), nextZ = clamp(z + vz * dt, -48, 48);
+  const attemptedX = x + (vx + pushX) * dt, attemptedZ = z + (vz + pushZ) * dt;
+  let nextX = clamp(attemptedX, -36, 36), nextZ = clamp(attemptedZ, -48, 48);
   const edge = 18 + PLAYER_RADIUS, roadEdge = 3 - PLAYER_RADIUS;
   if (Math.abs(nextX) < edge && Math.abs(nextZ) > roadEdge) {
     if (Math.abs(x) >= edge - 1e-6 || (Math.abs(z) > roadEdge && edge - Math.abs(x) <= Math.abs(z) - roadEdge)) { nextX = x < 0 ? -edge : edge; vx = 0; }
@@ -54,5 +65,7 @@ export function stepPlayerMovement(state, input = {}, dt = 1 / 30) {
   nextX=clear.x;nextZ=clear.z;
   if (nextX === -36 || nextX === 36) vx = 0;
   if (nextZ === -48 || nextZ === 48) vz = 0;
-  return { x: nextX, y: terrainHeight(nextX, nextZ), z: nextZ, vx, vz };
+  pushX = Math.abs(nextX - attemptedX) > 1e-5 ? 0 : pushX * Math.exp(-5 * dt);
+  pushZ = Math.abs(nextZ - attemptedZ) > 1e-5 ? 0 : pushZ * Math.exp(-5 * dt);
+  return { x: nextX, y: terrainHeight(nextX, nextZ), z: nextZ, vx, vz, pushX, pushZ };
 }

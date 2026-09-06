@@ -11,5 +11,6 @@ export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 15;
 export const ROUND_SECONDS = 300;
 export const DEFAULT_MAX_PLAYERS = 16;
+export const DEFAULT_ROOM_CODE = 'flesh';
 export const CROC_SHAPE = Object.freeze({ halfLength: 2.4, halfWidth: 0.7, halfHeight: 0.4 });
 export const waterHeight = (tide = 0.2) => 0.3 + tide * 0.32;

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSimulation } from '../server/simulation.js';
-import { SPECIES } from '../shared/constants.js';
+import { SPECIES, ESKIES } from '../shared/constants.js';
+import { isAtFishingEdge } from '../shared/movement.js';
 
 async function river(t) {
   const sim = await createSimulation({ random: () => 0.4 });
@@ -26,12 +27,20 @@ async function land(sim, player) {
     hooked ||= fish.state === 'hooked';
     if (player.tension > 0.72) reel = false;
     if (player.tension < 0.24) reel = true;
-    sim.input(player.id, { yaw: player.yaw, reeling: fish.state === 'hooked' && reel });
+    sim.input(player.id, { yaw: player.x < 0 ? Math.PI / 2 : -Math.PI / 2, forward: isAtFishingEdge(player) ? 0 : 1, reeling: fish.state === 'hooked' && reel });
     sim.step(1 / 30);
   }
   assert.ok(hooked, 'fixture must hook and physically reel a fish');
   assert.equal(player.heldFishId, fish.id, `fish must land; state=${fish.state}, tension=${player.tension}`);
   return fish;
+}
+
+function bank(sim, player) {
+  const esky = [...ESKIES].sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0];
+  for (let frame = 0; frame < 180 && Math.hypot(esky.x - player.x, esky.z - player.z) >= 5.5; frame++) {
+    sim.input(player.id, { yaw: Math.atan2(esky.x - player.x, -(esky.z - player.z)), forward: 1 }); sim.step();
+  }
+  assert.equal(sim.action(player.id, { kind: 'interact' }), true);
 }
 
 async function riskOne(sim, player) {
@@ -73,7 +82,7 @@ test('real fishing streak raises fresh-catch values to a capped 3x and banks the
   const last = await land(sim, player);
   assert.equal(last.value, SPECIES.find((species) => species.name === last.species).value * 3);
   const total = 17 + expectedPot + last.value;
-  assert.equal(sim.action(player.id, { kind: 'interact' }), true);
+  bank(sim, player);
   assert.equal(player.beer, total);
   resetRisk(player);
   assert.equal(player.heldFishId, null);
@@ -98,7 +107,7 @@ test('pot-only banking and replayed or forged risk actions cannot create beer', 
   assert.equal(player.riskStreak, 1);
   assert.equal(player.nextCatchMultiplier, 1.5);
   assert.equal(player.beer, 0);
-  assert.equal(sim.action(player.id, { kind: 'interact' }), true);
+  bank(sim, player);
   assert.equal(player.beer, value);
   resetRisk(player);
 });

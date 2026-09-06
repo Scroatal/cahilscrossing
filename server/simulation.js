@@ -1,9 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { WORLD, ESKIES, SPECIES, ROUND_SECONDS, DEFAULT_MAX_PLAYERS, CROC_SHAPE, waterHeight } from '../shared/constants.js';
-import { stepPlayerMovement, terrainHeight } from '../shared/movement.js';
+import { stepPlayerMovement, terrainHeight, isAtFishingEdge } from '../shared/movement.js';
 import { Inventory } from './inventory.js';
 import { RiverEvents } from './river-events.js';
 import { Competition } from './competition.js';
+import { Brawl } from './brawl.js';
 import { TRAFFIC_VEHICLES, getVehicleSpec } from '../shared/vehicles.js';
 import { RIVER_ROCKS } from '../shared/river-rocks.js';
 import { SCENERY_SOLIDS } from '../shared/scenery-solids.js';
@@ -60,14 +61,26 @@ export class Simulation {
     });
     this.inventory = new Inventory(this);
     this.riverEvents = new RiverEvents(this);
+    this.brawl = new Brawl(this);
     this.competition = new Competition(this, npcCount);
     this.event('Incoming tide. Outgoing common sense.', 'info');
   }
 
   ground(x, y, z, sx, sy, sz) { this.world.createCollider(RAPIER.ColliderDesc.cuboid(sx, sy, sz).setTranslation(x, y, z).setFriction(0.75)); }
   waterLevel() { return waterHeight(0.2 + 0.65 * (this.time % ROUND_SECONDS) / ROUND_SECONDS); }
-  event(text, kind = 'info', playerId) { this.events.push({ id: `${this.room}-${this.nextId++}`, text, kind, ...(playerId ? { playerId } : {}), time: this.time }); this.events = this.events.slice(-8); }
+  event(text, kind = 'info', playerId, details = {}) { this.events.push({ id: `${this.room}-${this.nextId++}`, text, kind, ...(playerId ? { playerId } : {}), ...details, time: this.time }); this.events = this.events.slice(-16); }
   humanCount() { let count = 0; for (const p of this.players.values()) if (!p.isBot) count++; return count; }
+  setNpcCount(count) {
+    count = Number.isFinite(count) ? Math.max(0, Math.min(16, Math.floor(count))) : 0;
+    if (this.competition.brains.size === count) return;
+    for (const p of [...this.players.values()]) if (p.isBot) {
+      if (p.heldFishId) this.removeFish(p.heldFishId);
+      this.removePlayer(p.id);
+    }
+    this.competition.dispose();
+    this.competition = new Competition(this, count);
+    this.event(count ? 'The locals are back. Hide your catch!' : 'The locals have clocked off. Just you and your mates.', 'info');
+  }
   addPlayer(id, name = 'Fisho', { isBot = false, spawnX, spawnZ } = {}) {
     if ((!isBot && this.humanCount() >= this.maxPlayers) || this.players.has(id)) return null;
     const index = this.humanCount(), east = index % 2 === 1;
@@ -77,6 +90,7 @@ export class Simulation {
     p.y = terrainHeight(p.x, p.z); if (p.isBot) p.yaw = p.x < 0 ? Math.PI / 2 : -Math.PI / 2;
     Object.assign(p, { vx: 0, vz: 0, inputSeq: 0, lifeState: 'active', grabbedBy: null, phaseUntil: 0, respawns: 0, spawnX: p.x, spawnZ: p.z, atRisk: 0, riskStreak: 0, nextCatchMultiplier: 1, speedUntil: 0, winchUntil: 0, repellentUntil: 0, speedBoost: false, winchBoost: false, powerupUntil: 0, castCharge: 0, lastCastAt: -100, activity: 'fishing', emote: '' });
     this.inventory.initializePlayer(p);
+    this.brawl.initialize(p);
     p.body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y + 0.85, p.z));
     this.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, 0.35).setFriction(0), p.body);
     this.players.set(id, p); this.event(`${p.name} has arrived. Hide your barra.`, 'join', id); return p;
@@ -119,9 +133,9 @@ export class Simulation {
   action(id, data) {
     const p = this.players.get(id); if (!p || !data || this.time < p.stunUntil || p.lifeState !== 'active') return false;
     if (['buy', 'equip', 'useItem', 'throwSpear','buyRod','equipRod'].includes(data.kind)) return this.inventory.action(p, data);
-    const kind = data.kind; if (!['cast', 'chum', 'slap', 'punch', 'throwFish', 'interact', 'cut', 'riskCatch'].includes(kind)) return false;
+    const kind = data.kind; if (!['cast', 'chum', 'slap', 'punch', 'shove', 'throwFish', 'interact', 'cut', 'riskCatch'].includes(kind)) return false;
     if ((p.cooldowns[kind] ?? -1) > this.time) return false;
-    p.cooldowns[kind] = this.time + ({ cast: 0.7, chum: 1.8, slap: 0.38, punch: 0.38, throwFish: 0.7, interact: 0.35, cut: 0.4, riskCatch: 0.35 }[kind]);
+    p.cooldowns[kind] = this.time + ({ cast: 0.7, chum: 1.8, slap: 0.38, punch: 0.38, shove: 2, throwFish: 0.7, interact: 0.35, cut: 0.4, riskCatch: 0.35 }[kind]);
     const power = clamp(finite(data.power, 0.6), 0, 1);
     if (kind === 'cast') {
       if (p.equipped !== 'rod') { this.hint(p, 'Equip your rod to cast a line.'); return false; }
@@ -143,9 +157,10 @@ export class Simulation {
       this.event(`${p.name} has distributed some questionable seafood.`, 'chum', p.id); return true;
     }
     if (kind === 'slap' || kind === 'punch') return this.counter(p, kind);
+    if (kind === 'shove') return this.brawl.melee(p, kind);
     if (kind === 'throwFish') {
       const f = this.fish.get(p.heldFishId); if (!f) { this.hint(p, 'Land a fish first, then G to serve it hot.'); return false; }
-      this.releaseFish(f, p, power); this.event(`${p.name}: catch this, ya pelican!`, 'throw', p.id); return true;
+      this.releaseFish(f, p, power); this.brawl.armFish(f, p); this.event(`${p.name}: catch this, ya pelican!`, 'throw', p.id); return true;
     }
     if (kind === 'interact') {
       const f = this.fish.get(p.heldFishId);
@@ -155,6 +170,8 @@ export class Simulation {
         if (f) this.removeFish(f.id); p.heldFishId = null; this.resetRisk(p); return true;
       }
       if (f) { this.hint(p, 'Take your fish and unbanked pot to an esky. Follow the beer marker.'); return false; }
+      if (p.fishId) { this.hint(p, 'X cuts your line before you grab another fish.'); return false; }
+      if (this.brawl.snatch(p)) return true;
       const loose = [...this.fish.values()].filter(f => f.state === 'thrown' && f.value > 0 && distance(p, f) < 3.5).sort((a, b) => distance(p, a) - distance(p, b))[0];
       if (loose) { this.holdFish(p, loose); this.event(`${p.name} found a fish. Ownership is a state of mind.`, 'catch', p.id); return true; }
       this.hint(p, p.atRisk > 0 ? 'Take your unbanked pot to an esky, or keep fishing for the next multiplier.' : 'Catch a fish and bring it to either esky for VB.'); return false;
@@ -165,7 +182,7 @@ export class Simulation {
   spawnFish(data) {
     const f = { id: `f${this.nextId++}`, vx: 0, vy: 0, vz: 0, age: 0, bornAt: this.time, catchBoostApplied: false, ...data, baseValue: data.value };
     f.body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(f.x, f.y, f.z).setLinearDamping(0.15).setAngularDamping(1).setCcdEnabled(true));
-    this.world.createCollider(RAPIER.ColliderDesc.ball(f.state === 'chum' ? 0.13 : 0.22).setMass(0.7).setRestitution(0.35).setFriction(0.35), f.body);
+    f.collider = this.world.createCollider(RAPIER.ColliderDesc.ball(f.state === 'chum' ? 0.13 : 0.22).setMass(0.7).setRestitution(0.35).setFriction(0.35), f.body);
     this.fish.set(f.id, f); return f;
   }
   removeFish(id) {
@@ -187,12 +204,18 @@ export class Simulation {
   holdFish(p, f) {
     const firstCatch = p.catches === 0;
     if (f.state === 'hooked' && f.ownerId === p.id && !f.catchBoostApplied) { f.value = Math.round(f.baseValue * p.nextCatchMultiplier); f.catchBoostApplied = true; }
-    for (const other of this.players.values()) if (other.fishId === f.id) { other.fishId = null; other.tension = 0; }
+    for (const other of this.players.values()) {
+      if (other.fishId === f.id) { other.fishId = null; other.tension = 0; }
+      if (other.heldFishId === f.id) other.heldFishId = null;
+    }
+    f.projectileUntil = 0;
     f.state = 'held'; f.ownerId = p.id; f.expiresAt = Infinity; f.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); f.body.setGravityScale(0, true); f.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     p.heldFishId = f.id; p.catches++; p.introductionDone = true;
     if (firstCatch) { p.attackCooldownUntil = Math.max(p.attackCooldownUntil, this.time + 5); p.invulnerableUntil = Math.max(p.invulnerableUntil, this.time + 5); }
   }
   releaseFish(f, p, power) {
+    if (!f) { p.heldFishId = null; return; }
+    f.projectileUntil = 0;
     f.state = 'thrown'; f.ownerId = null; f.expiresAt = this.time + 45; f.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true); f.body.setGravityScale(1, true); f.body.setLinearDamping(0.15);
     const d = direction(p.yaw); f.body.setTranslation({ x: p.x + d.x * 0.8, y: p.y + 1.45, z: p.z + d.z * 0.8 }, true);
     f.body.setLinvel({ x: d.x * (5 + power * 12), y: 4 + p.pitch * 3, z: d.z * (5 + power * 12) }, true); p.heldFishId = null;
@@ -210,14 +233,7 @@ export class Simulation {
         this.event(`${p.name} ${kind === 'slap' ? 'double-plugga’d' : 'punched'} a croc. +1 VB for poor judgement.`, 'counter', p.id); return true;
       }
     }
-    for (const other of this.players.values()) {
-      if (other.id === p.id || other.lifeState !== 'active' || this.time < other.invulnerableUntil || distance(other, p) > 2.5) continue;
-      const delta = normalize(other.x - p.x, other.z - p.z); if (d.x * delta.x + d.z * delta.z < 0.7) continue;
-      other.stunUntil = this.time + 0.3; other.invulnerableUntil = this.time + 2;
-      if (other.heldFishId) this.releaseFish(this.fish.get(other.heldFishId), other, 0.1);
-      other.tension = Math.min(0.95, other.tension + 0.12); this.event(`${p.name} gave ${other.name} a friendly reminder.`, 'prank', other.id); break;
-    }
-    return false;
+    return this.brawl.melee(p, kind);
   }
   knockback(p, text, kind = 'attack') {
     if (this.time < p.invulnerableUntil || p.lifeState !== 'active') return;
@@ -260,7 +276,10 @@ export class Simulation {
         const projection = rod.x * to.x + rod.z * to.z, steerX = rod.x - to.x * projection, steerZ = rod.z - to.z * projection;
         const surface = Math.abs(f.x) > 16.3 ? 1.65 : Math.abs(f.z) < 4.5 ? 0.95 : this.waterLevel() + 0.04;
         f.body.addForce({ x: to.x * force + Math.cos(this.time * 2.2 + f.phase) * 1.7 * f.strength + steerX * 4.2, y: (surface - f.y) * 15 - f.vy * 3 + (surge > 0.96 ? 4 : 0), z: to.z * force + Math.sin(this.time * 1.7 + f.phase) * 2.5 * f.strength + steerZ * 4.2 + 0.35 }, true);
-        if (distance(f, p) < 3.1 && f.lineLength < 3.2) { this.holdFish(p, f); this.event(`${p.name} landed a ${f.species}. Get it to the esky!`, 'catch', p.id); }
+        if (distance(f, p) < 3.1 && f.lineLength < 3.2) {
+          if (isAtFishingEdge(p)) { this.holdFish(p, f); this.event(`${p.name} landed a ${f.species}. Get it to the esky!`, 'catch', p.id); }
+          else this.hint(p, 'Step right to the water’s edge to land your fish. Watch for crocs!');
+        }
       }
       if ((f.state === 'thrown' || f.state === 'chum') && f.y < this.waterLevel() + 0.2 && Math.abs(f.x) < 18 && Math.abs(f.z) > 3.2) {
         f.body.setGravityScale(0, true); f.body.setLinearDamping(1.6); f.body.resetForces(true); f.body.addForce({ x: 0, y: (this.waterLevel() + 0.04 - f.y) * 12 - f.vy * 3, z: 0.6 }, true);
@@ -444,11 +463,12 @@ export class Simulation {
     for (const p of this.players.values()) if (p.lifeState === 'active') p.body.setNextKinematicTranslation({ x: p.x, y: p.y + 0.85, z: p.z });
     this.world.timestep = dt; this.world.step();
     this.inventory.step(dt);
+    this.brawl.step(dt);
     for (const f of this.fish.values()) { const pos = f.body.translation(), vel = f.body.linvel(); Object.assign(f, { x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: vel.y, vz: vel.z }); }
   }
   snapshot() {
     return { type: 'snapshot', time: this.time, roundLeft: Math.max(0, ROUND_SECONDS - this.time % ROUND_SECONDS), tide: 0.2 + 0.65 * (this.time % ROUND_SECONDS) / ROUND_SECONDS, room: this.room, maxPlayers: this.maxPlayers,
-      players: [...this.players.values()].map(p => Object.fromEntries(['id', 'name', 'isBot', 'activity', 'emote', 'x', 'y', 'z', 'vx', 'vz', 'inputSeq', 'yaw', 'pitch', 'beer', 'health', 'fishId', 'heldFishId', 'tension', 'bait', 'stunUntil', 'invulnerableUntil', 'counterUntil', 'reeling', 'casts', 'catches', 'castCharge', 'lastCastAt', 'lifeState', 'grabbedBy', 'phaseUntil', 'respawns', 'atRisk', 'riskStreak', 'nextCatchMultiplier', 'speedUntil', 'winchUntil', 'repellentUntil', 'speedBoost', 'winchBoost', 'powerupUntil', 'inventory', 'equipped', 'spearReadyAt', 'rodType', 'ownedRods'].map(k => [k, p[k]]))),
+      players: [...this.players.values()].map(p => Object.fromEntries(['id', 'name', 'isBot', 'activity', 'emote', 'x', 'y', 'z', 'vx', 'vz', 'inputSeq', 'yaw', 'pitch', 'beer', 'health', 'fishId', 'heldFishId', 'tension', 'bait', 'stunUntil', 'invulnerableUntil', 'counterUntil', 'reeling', 'casts', 'catches', 'castCharge', 'lastCastAt', 'lifeState', 'grabbedBy', 'phaseUntil', 'respawns', 'atRisk', 'riskStreak', 'nextCatchMultiplier', 'speedUntil', 'winchUntil', 'repellentUntil', 'speedBoost', 'winchBoost', 'powerupUntil', 'inventory', 'equipped', 'spearReadyAt', 'rodType', 'ownedRods', 'pushX', 'pushZ', 'brawlSafeUntil', 'shoveReadyAt', 'combo', 'comboUntil', 'brawlHits', 'fishSteals'].map(k => [k, p[k]]))),
       fish: [...this.fish.values()].map(f => Object.fromEntries(['id', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'species', 'value', 'baseValue', 'size', 'state', 'ownerId', 'age'].map(k => [k, f[k]]))),
       crocs: this.crocs.map(c => Object.fromEntries(['id', 'x', 'y', 'z', 'yaw', 'state', 'targetPlayerId', 'targetTouristId', 'attackAt', 'riverSide', 'phaseUntil', 'grabbedPlayerId'].map(k => [k, c[k]]))),
       vehicles: this.vehicles.map(v => ({ id: v.id, variant: v.variant, x: v.x, y: v.y, z: v.z, yaw: v.yaw, touristMissing: v.touristMissing || false })), ...this.inventory.snapshot(), ...this.riverEvents.snapshot(), events: this.events };

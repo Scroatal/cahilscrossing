@@ -569,6 +569,7 @@ export class RiverWorld {
           object.quaternion.copy(object.userData.flightQuaternion);
         }
         if (kind === 'player') {
+          object.rotation.z = state.lifeState === 'active' && state.stunUntil > snapshot.time ? Math.sin(time * 24) * .16 : 0;
           object.visible = state.id !== localId||this.thirdPerson;
           const hasSpear=state.equipped==='spear';object.userData.rod.visible=!hasSpear;object.userData.spear.visible=hasSpear;
           const releaseAge=Number.isFinite(state.lastCastAt)&&state.lastCastAt>0?snapshot.time-state.lastCastAt+(this.time-(object.userData.motion?.at||this.time)):Infinity;
@@ -749,6 +750,7 @@ export class RiverWorld {
       a.needsUpdate=true;p.particles.material.opacity=Math.max(0,.78-p.age*.38);
       if(p.age>2){this.scene.remove(p.particles);p.particles.geometry.dispose();p.particles.material.dispose();this.sprayParticles.splice(i,1);}
     }
+    if(playing&&view.impact){this.camera.position.x+=Math.sin(this.time*71)*view.impact*.065;this.camera.position.y+=Math.cos(this.time*59)*view.impact*.045;}
     this.underwater=playing&&this.camera.position.y<this.water.mesh.position.y-.04;
     // Water skips its reflection callback from below; keep the shader's eye
     // current so submersion cannot display the previous above-water sky image.

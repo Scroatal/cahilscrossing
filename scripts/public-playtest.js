@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { createGameServer } from '../server/index.js';
 import { createStaticHandler } from '../server/static.js';
+import { DEFAULT_ROOM_CODE } from '../shared/constants.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const runtime = join(root, '.runtime');
@@ -44,7 +45,7 @@ function readLog(chunk) {
   logTail = (logTail + message).slice(-8192);
   const match = logTail.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com\b/);
   if (match && !state.url) {
-    state.url = `${match[0]}/?room=cahills`;
+    state.url = `${match[0]}/?room=${DEFAULT_ROOM_CODE}`;
     console.log(`\nPublic playtest: ${state.url}\nKeep this PC awake. Stop-Public-Fishing.ps1 takes this playtest offline.\n`);
     void writeFile(statePath, JSON.stringify(state, null, 2)).catch(error => console.error(error.message));
   }

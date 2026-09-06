@@ -1,10 +1,24 @@
 # Cahills Crossing: Just One More Cast
 
-A playable desktop browser prototype of the Top End fishing party concept. Built with Three.js, Rapier 3D and an authoritative Node/WebSocket game server. Development snapshot: 2026-09-06, version 0.3.0.
+A playable desktop browser prototype of the Top End fishing party concept. Built with Three.js, Rapier 3D and an authoritative Node/WebSocket game server. Development snapshot: 2026-09-06, version 0.4.0.
 
 ![Original Blender character, fish, crocodile and equipment models](art/previews/blender-asset-showcase.png)
 
 This repository contains the game source and editable art. Run it locally using the instructions below, or use the public playtest launcher to share a temporary HTTPS link from your own PC. No dedicated hosted game service is provided by this repository.
+
+## Fishing brawler
+
+The default party code is **flesh**. Fishing now requires standing right at the bank or crossing edge to land a hooked fish. NPC fishermen move 20% slower and return to the edge to reel in, where crocodiles can catch them.
+
+- **F** slaps; **Space** punches. Chain three hits quickly for a stronger finisher. Swinging while carrying a fish gives it extra wallop.
+- **C** barges up to three nearby people in front of you, with a two-second cooldown.
+- **E** snatches a fish from a nearby angler you are facing when your hands and line are free. It still picks up dropped fish and banks your own catch near an esky.
+- **G** throws your held fish as a physical projectile. It can knock someone backwards and make them drop their catch; recover the fish afterwards.
+- Hits produce knockback, brief stuns, comic hit words and sound. NPCs can retaliate and nick nearby catches. Banked beer stays safe.
+
+Choose **NPC fishermen** in the lobby when starting a room. The first human player is the room host and can also switch NPCs on or off in the pause menu without restarting the session. Guests see the room's actual setting; host control passes to another player when the host leaves. Crocodiles, traffic and tourists remain present with NPC fishermen off.
+
+See [BRAWLER-UPDATE.md](BRAWLER-UPDATE.md) for validation and gameplay boundaries.
 
 ## Blender assets
 
@@ -41,7 +55,7 @@ Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/connectio
 ./Start-Public-Fishing.ps1
 ```
 
-The launcher builds the game and starts a separate background host on `127.0.0.1:8788`, with a temporary Cloudflare Quick Tunnel. The HTTPS share URL appears in `.runtime/public-host.json` and `.runtime/public-host.log` after the tunnel starts. The default share URL selects the `cahills` room. This playtest starts with **one room, eight human slots and six AI anglers**; all players should use the same share link. The normal local game still defaults to sixteen human slots. Higher settings are available with `-MaxPlayers` and `-MaxRooms`, but require testing against the host's upload bandwidth and CPU capacity.
+The launcher builds the game and starts a separate background host on `127.0.0.1:8788`, with a temporary Cloudflare Quick Tunnel. The HTTPS share URL appears in `.runtime/public-host.json` and `.runtime/public-host.log` after the tunnel starts. The default share URL selects the `flesh` room. This playtest starts with **one room, eight human slots and six AI anglers**; all players should use the same share link. The normal local game still defaults to sixteen human slots. Higher settings are available with `-MaxPlayers` and `-MaxRooms`, but require testing against the host's upload bandwidth and CPU capacity.
 
 Keep the PC awake and connected to the internet. The host does not start automatically after a reboot. To take it offline:
 
@@ -56,7 +70,7 @@ Restarting the tunnel generates a new address. Scores and rooms are session-only
 An optional final argument sends the load smoke through an existing public host. Run this on an otherwise empty test room, using that host's configured player and NPC counts:
 
 ```powershell
-npm run load-test -- 8 12 6 "https://your-playtest-host.example/?room=cahills"
+npm run load-test -- 8 12 6 "https://your-playtest-host.example/?room=flesh"
 ```
 
 See [PUBLIC-HOSTING.md](PUBLIC-HOSTING.md) for validation evidence and operating limits.
@@ -72,9 +86,10 @@ See [PUBLIC-HOSTING.md](PUBLIC-HOSTING.md) for validation evidence and operating
 | Hold left mouse with a hooked fish | Reel; release to lower tension |
 | Q | Throw chum towards your aim; bait regenerates |
 | F | Aimed double-plugga slap; time it during the croc warning/lunge |
-| Space | Shorter-range punch |
-| G | Throw the fish you are holding |
-| E | Bank a held fish near a green esky, or pick up a loose fish |
+| Space | Punch; three timed hits produce a stronger finisher |
+| C | Barge nearby anglers in front of you |
+| G | Throw your held fish; hits knock rivals back and spill their catches |
+| E | Bank your catch, pick up a loose fish, or snatch a nearby angler’s catch |
 | R | Risk the held catch and build your unbanked haul for a larger next catch |
 | V | Toggle first-person / third-person view |
 | B | Open the shop near a green esky |
@@ -89,7 +104,7 @@ If mouse capture is unavailable, use the menu's **Drag right mouse to look** opt
 
 ## How to play
 
-Look across the water and make a short first cast. After the bite, alternate holding the reel and releasing it before the tension bar reaches red. Move along the bank and turn the rod to drag your fish sideways. Landing near shore puts the fish in your hands. Take it to either green esky and press E to earn VB tinnies.
+Look across the water and make a short first cast. After the bite, alternate holding the reel and releasing it before the tension bar reaches red. Move along the bank and turn the rod to drag your fish sideways. Stand right at the bank or crossing edge to land the fish; reeling from further inland will not put it in your hands. Take it to either green esky and press E to earn VB tinnies.
 
 **Bank it or risk it:** press R with a landed fish to add its value to an unbanked haul and free your hands. The next fresh catch pays ×1.5, then ×2, ×2.5 and up to ×3. Press E at an esky to secure both the pot and your held catch. A broken/cut line, a crocodile stealing the next catch or a capture wipes the unbanked haul. Carrying a streak draws more croc attention. Banked VB stays safe. For example, two barramundi can pay 6 + 9 = 15 VB if you risk the first catch and successfully bank the second.
 
@@ -113,7 +128,7 @@ Rooms default to **16 players**. There is no four-player ceiling. For a differen
 
 Higher configured counts are test targets, not proven performance guarantees. The public launcher above supports temporary internet playtests; Steam integration and voice chat are not implemented. LAN access from another device can depend on the host's existing firewall configuration; no firewall or router rules are changed by this project.
 
-Six local AI competitors join each room without using human player slots. They use the same casting, fish physics, tension, movement, banking and crocodile encounters as human anglers. They appear as LOCAL on the beer scoreboard. Set `NPC_ANGLERS=0` in the server environment to turn them off for an empty river. Rooms are removed when their last human leaves.
+Six local AI competitors can join each room without using human player slots; the lobby checkbox and room-host menu control whether they are present. They use the same casting, fish physics, tension, movement, banking and crocodile encounters as human anglers. They appear as LOCAL on the beer scoreboard. Set `NPC_ANGLERS=0` for the server default to be off; an explicit room-host choice can still enable six locals. Rooms are removed when their last human leaves.
 
 ## What's implemented
 

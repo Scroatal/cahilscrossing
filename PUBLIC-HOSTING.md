@@ -5,7 +5,7 @@ Validated 2026-09-06 with the built game, Node.js, and the installed cloudflared
 ## Running and stopping
 
 - Start: `./Start-Public-Fishing.ps1` (builds first, runs hidden in the background).
-- Share: the `url` in `.runtime/public-host.json`, including `?room=cahills`.
+- Share: the `url` in `.runtime/public-host.json`, including `?room=flesh`.
 - Stop: `./Stop-Public-Fishing.ps1` (verifies the recorded process belongs to this project before stopping its process tree).
 - Logs: `.runtime/public-host.log` and `.runtime/public-host.err.log`.
 - Local health: `http://127.0.0.1:8788/api/health`.
@@ -29,3 +29,7 @@ The public default is one room, eight human players and six AI competitors. Incr
 The public-route clients ran on the hosting workstation and connected out through Cloudflare. This verifies the tunnel and multiplayer protocol; it does not measure a friend's separate ISP, mobile connection, remote input latency, or eight rendered browsers. The first asset load is around 21 MiB and shares upload bandwidth with live gameplay. Start with a few friends before filling all eight slots.
 
 Sessions live in memory. A host restart ends active games and resets their scores. Quick Tunnels are for testing and have no uptime guarantee; Cloudflare documents a 200 concurrent request limit, which is not a supported player-count claim. See [Cloudflare Tunnel setup and Quick Tunnel limits](https://developers.cloudflare.com/tunnel/setup/).
+
+## Brawler update 0.4.0
+
+The share link now uses room `flesh`. The room host can select whether NPC fishermen join and toggle them during play. Slower NPCs, bank-edge landing, fish snatching, melee combos, crowd barges and thrown-fish impacts are included. The automated suite now has 105 passing tests; see BRAWLER-UPDATE.md.

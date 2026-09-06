@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Simulation, initializePhysics } from './simulation.js';
-import { DEFAULT_MAX_PLAYERS, TICK_RATE, SNAPSHOT_RATE } from '../shared/constants.js';
+import { DEFAULT_MAX_PLAYERS, DEFAULT_ROOM_CODE, TICK_RATE, SNAPSHOT_RATE } from '../shared/constants.js';
 
 export async function createGameServer({ port = Number(process.env.PORT) || 8787, host = '0.0.0.0', maxPlayers = Number(process.env.MAX_PLAYERS) || DEFAULT_MAX_PLAYERS, npcCount = process.env.NPC_ANGLERS === undefined ? 6 : Number(process.env.NPC_ANGLERS), maxRooms = 32, requestHandler = null } = {}) {
   await initializePhysics();
@@ -15,7 +15,7 @@ export async function createGameServer({ port = Number(process.env.PORT) || 8787
   const server = http.createServer((req, res) => {
     if (req.url?.split('?')[0] === '/api/health') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.sim.humanCount(), 0), npcPlayers: [...rooms.values()].reduce((n, r) => n + r.sim.players.size - r.sim.humanCount(), 0), npcCount, maxPlayers, maxRooms, tickRate: TICK_RATE, physics: 'Rapier 3D', version: '0.3.0' }));
+      res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.sim.humanCount(), 0), npcPlayers: [...rooms.values()].reduce((n, r) => n + r.sim.players.size - r.sim.humanCount(), 0), npcCount, maxPlayers, maxRooms, tickRate: TICK_RATE, physics: 'Rapier 3D', version: '0.4.0' }));
     } else if (requestHandler) requestHandler(req, res);
     else { res.writeHead(404); res.end('Not found'); }
   });
@@ -26,6 +26,7 @@ export async function createGameServer({ port = Number(process.env.PORT) || 8787
     wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
   });
   const send = (ws, data) => { if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 512 * 1024) ws.send(JSON.stringify(data)); };
+  const roomSnapshot = state => ({ ...state.sim.snapshot(), roomSettings: { hostId: state.hostId, npcAnglers: state.sim.competition.brains.size > 0, npcCount: state.sim.competition.brains.size } });
   wss.on('connection', ws => {
     const client = { id: randomUUID(), room: null, alive: true, bucketAt: Date.now(), count: 0, actions: 0, joinedAt: Date.now(), lastActive: Date.now(), malformed: 0 }; clients.set(ws, client);
     ws.on('pong', () => { client.alive = true; });
@@ -38,17 +39,27 @@ export async function createGameServer({ port = Number(process.env.PORT) || 8787
       if (!msg || typeof msg !== 'object' || Array.isArray(msg)) { send(ws, { type: 'error', message: 'Expected a message object.' }); return; }
       if (msg.type === 'join') {
         if (client.room) { send(ws, { type: 'error', message: 'Already joined a room.' }); return; }
-        const room = (typeof msg.room === 'string' ? msg.room : 'crossing').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 28) || 'crossing';
-        if (!rooms.has(room)) { if (rooms.size >= maxRooms) { send(ws, { type: 'error', message: 'All river camps are busy. Try an existing room.' }); return; } rooms.set(room, { sim: new Simulation({ room, maxPlayers, npcCount }), lastActive: now }); }
+        const room = (typeof msg.room === 'string' ? msg.room : DEFAULT_ROOM_CODE).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 28) || DEFAULT_ROOM_CODE;
+        if (!rooms.has(room)) {
+          if (rooms.size >= maxRooms) { send(ws, { type: 'error', message: 'All river camps are busy. Try an existing room.' }); return; }
+          const roomNpcs = msg.npcAnglers === false ? 0 : msg.npcAnglers === true ? npcCount || 6 : npcCount;
+          rooms.set(room, { sim: new Simulation({ room, maxPlayers, npcCount: roomNpcs }), hostId: client.id, settingsAt: -Infinity, lastActive: now });
+        }
         const state = rooms.get(room), name = typeof msg.name === 'string' ? msg.name : 'Fisho';
         const player = state.sim.addPlayer(client.id, name);
         if (!player) { send(ws, { type: 'error', message: `That room is full (${maxPlayers} players). Choose another room.` }); return; }
-        client.room = room; send(ws, { type: 'welcome', id: client.id, room, maxPlayers }); send(ws, state.sim.snapshot()); return;
+        client.room = room; send(ws, { type: 'welcome', id: client.id, room, maxPlayers }); send(ws, roomSnapshot(state)); return;
       }
       if (!client.room) { send(ws, { type: 'error', message: 'Join a room first.' }); return; }
       const state = rooms.get(client.room); if (!state) return;
       state.lastActive = now;
       if (msg.type === 'input') state.sim.input(client.id, msg);
+      else if (msg.type === 'roomSettings') {
+        if (client.id !== state.hostId) { send(ws, { type: 'error', message: 'Only the room host can change NPC fishermen.' }); return; }
+        if (typeof msg.npcAnglers !== 'boolean' || now - state.settingsAt < 1000) return;
+        state.settingsAt = now; state.sim.setNpcCount(msg.npcAnglers ? npcCount || 6 : 0);
+        send(ws, roomSnapshot(state));
+      }
       else if (msg.type === 'action' && ++client.actions <= 15) state.sim.action(client.id, msg);
       else if (msg.type === 'ping') send(ws, { type: 'pong', time: state.sim.time });
     });
@@ -56,6 +67,7 @@ export async function createGameServer({ port = Number(process.env.PORT) || 8787
       clients.delete(ws); if (!client.room) return;
       const state = rooms.get(client.room); if (!state) return;
       state.sim.removePlayer(client.id);
+      if (state.hostId === client.id) state.hostId = [...state.sim.players.values()].find(p => !p.isBot)?.id || null;
       if (state.sim.humanCount() === 0) { state.sim.dispose(); rooms.delete(client.room); }
     });
   });
@@ -76,7 +88,7 @@ export async function createGameServer({ port = Number(process.env.PORT) || 8787
     }
     if (!publishSnapshot) return;
     // Send only the newest state if several physics ticks were caught up together.
-    const snapshots = new Map([...rooms].map(([name, state]) => [name, state.sim.snapshot()]));
+    const snapshots = new Map([...rooms].map(([name, state]) => [name, roomSnapshot(state)]));
     for (const [ws, client] of clients) { const snapshot = snapshots.get(client.room); if (snapshot) send(ws, snapshot); }
   }, 8);
   const heartbeat = setInterval(() => {

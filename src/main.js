@@ -4,6 +4,8 @@ import { RiverAudio } from './audio.js';
 import { MovementPrediction } from './prediction.js';
 import { SHOP_ITEMS, ROD_TYPES } from '../shared/items.js';
 import { assetStatus, loadBlenderAssets } from './blender-assets.js';
+import { DEFAULT_ROOM_CODE } from '../shared/constants.js';
+import { isAtFishingEdge } from '../shared/movement.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('river'), audio = new RiverAudio();
@@ -11,7 +13,7 @@ const ui = Object.fromEntries(['lobby','hud','pause','help','scoreboard','connec
 const view = { yaw: Math.PI / 2, pitch: -.1, playing: false, castCharge: 0, castReleaseAge: 999, slap: 0, reeling: false, thirdPerson: false, weapon: 'rod', throwPulse: 0 };
 let world, socket = null, snapshot = null, localId = null, connected = false, intentionalClose = false;
 let mouseDown = false, looking = false, chargingAt = 0, castWasCharge = false, lastInput = 0, lastHud = 0, lastFrame = performance.now();
-let toastUntil = 0, damageUntil = 0, joinTimeout = 0, lastSnapshotAt = 0, fps = 60, uiReady = false;
+let toastUntil = 0, damageUntil = 0, brawlPopUntil = 0, joinTimeout = 0, lastSnapshotAt = 0, fps = 60, uiReady = false;
 let quality = 'high', dragLook = false, resumeAfterHelp = false;
 let bagMode = 'inventory', bagSignature = '', chargeKind = 'cast', pendingCastUntil = 0, lastCastReleaseAt = -Infinity;
 const keys = new Set(), seenEvents = new Set();
@@ -24,9 +26,9 @@ const query = new URLSearchParams(location.search);
 view.thirdPerson = readPref('thirdPerson', 'false') === 'true';
 document.body.dataset.camera = view.thirdPerson ? 'third' : 'first';
 $('camera-button').textContent = view.thirdPerson ? 'VIEW: THIRD PERSON · V' : 'VIEW: FIRST PERSON · V';
-const roomCode = (value) => value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 16) || 'crossing';
+const roomCode = (value) => value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 16) || DEFAULT_ROOM_CODE;
 ui['player-name'].value = readPref('name', 'Fisho');
-ui['room-code'].value = roomCode(query.get('room') || `barra-${Math.random().toString(36).slice(2, 6)}`);
+ui['room-code'].value = roomCode(query.get('room') || DEFAULT_ROOM_CODE);
 audio.setMuted(readPref('muted', 'false') === 'true');
 $('sound-button').textContent = audio.muted ? 'SOUND OFF' : 'SOUND ON';
 $('sound-button').setAttribute('aria-pressed', String(audio.muted));
@@ -156,7 +158,7 @@ $('join-form').addEventListener('submit', async (event) => {
   prediction.reset(); inputSeq = 0; lastLifeState = 'active'; lifeHistory.length = 0; pendingCastUntil = 0; lastCastReleaseAt = -Infinity;
   const candidate = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`); socket = candidate;
   joinTimeout = window.setTimeout(() => { if (!connected && socket === candidate) { showConnectionError('The river server did not answer. Check that npm run dev is still running.'); candidate.close(); } }, 10000);
-  candidate.addEventListener('open', () => { if (socket === candidate) send({ type: 'join', name, room }); });
+  candidate.addEventListener('open', () => { if (socket === candidate) send({ type: 'join', name, room, npcAnglers: $('npc-anglers').checked }); });
   candidate.addEventListener('message', (event) => {
     if (socket !== candidate) return;
     let data; try { data = JSON.parse(event.data); } catch { return; }
@@ -195,6 +197,12 @@ function receiveEvents(events) {
     if (seenEvents.size > 300) seenEvents.delete(seenEvents.values().next().value);
     const line = document.createElement('p'); line.textContent = event.text; ui.feed.prepend(line); while (ui.feed.children.length > 4) ui.feed.lastElementChild.remove();
     const own = event.playerId === localId;
+    if (['brawl', 'snatch', 'fishHit'].includes(event.kind) && (own || event.actorId === localId)) {
+      const pop = $('brawl-pop'); pop.textContent = event.kind === 'snatch' ? own ? 'NICKED!' : 'YOINK!' : event.kind === 'fishHit' ? "FISH’D!" : event.text.split('!')[0] + '!';
+      pop.hidden = false; pop.classList.remove('pop'); void pop.offsetWidth; pop.classList.add('pop'); brawlPopUntil = performance.now() + 850;
+      audio.event(event.kind);
+      if (own) { damageUntil = performance.now() + 320; document.body.classList.add('hit'); view.impact = 1; }
+    }
     if (own) {
       audio.event(event.kind);
       if (['catch','bank','counter','snap','stolen','attack','vehicle','hint','splash','risk','riskLost','pickup','buy','powerup','spearHit'].includes(event.kind)) {
@@ -237,6 +245,12 @@ function updateHUD() {
   ui['tide-label'].textContent = snapshot.tide > .68 ? 'HIGH TIDE · HOLD ON' : snapshot.tide > .42 ? 'TIDE IS BUILDING' : 'INCOMING TIDE';
   ui['tide-fill'].style.width = `${snapshot.tide * 100}%`;
   const locals = snapshot.players.filter(player => player.isBot).length, humans = snapshot.players.length - locals;
+  const host = snapshot.roomSettings?.hostId === localId;
+  $('room-npcs').checked = snapshot.roomSettings?.npcAnglers ?? locals > 0;
+  $('room-npcs').disabled = !host;
+  $('room-host-note').textContent = host ? 'You host this river. Switch the locals on or off.' : 'The room host controls NPC fishermen.';
+  $('shove-status').textContent = p.shoveReadyAt > snapshot.time ? `${(p.shoveReadyAt - snapshot.time).toFixed(1)}s` : 'BARGE';
+  $('shove-button').disabled = captured || p.shoveReadyAt > snapshot.time;
   ui['player-count'].textContent = `${humans}/${snapshot.maxPlayers} PLAYERS${locals ? ` · ${locals} LOCALS` : ''}`;
   const leader = snapshot.players.reduce((best, player) => !best || player.beer > best.beer ? player : best, null);
   $('competition-leader').textContent = leader?.beer ? `${leader.name.toUpperCase()} LEADS · ${leader.beer} VB` : 'THE LEAD IS UP FOR GRABS';
@@ -250,7 +264,7 @@ function updateHUD() {
   $('risk-bonus').textContent = `NEXT CATCH ×${(held ? Math.min(3, 1 + ((p.riskStreak || 0) + 1) * .5) : multiplier).toFixed(1)}`;
   $('risk-rule').textContent = held ? 'R to risk this catch. E to bank at an esky.' : 'More croc attention. One lost catch wipes the haul.';
   $('risk-heat').style.width = `${Math.min(100, (p.riskStreak || 0) * 25)}%`;
-  ui['held-help'].textContent = held ? `${held.value} tinnies · ${atEsky ? `E banks ${cashout} / R risks it` : 'Esky to bank / R to risk'}` : stake ? `${stake} VB at stake · ${atEsky ? 'E to bank it' : 'Find an esky to bank'}` : 'Land a fish. Find the esky.';
+  ui['held-help'].textContent = held ? `${held.value} tinnies · ${atEsky ? `E banks ${cashout} / R risks it` : 'G throws it / R risks it'}` : stake ? `${stake} VB at stake · ${atEsky ? 'E to bank it' : 'Find an esky to bank'}` : 'E snatches a nearby mate’s fish.';
   const isCharging = chargingAt > 0 && castWasCharge;
   ui.tension.hidden = !fish && !isCharging;
   const tension = isCharging ? view.castCharge : Math.min(1, p.tension || 0);
@@ -260,11 +274,11 @@ function updateHUD() {
   if (isCharging) setFishText(chargeKind === 'throwSpear' ? 'QUESTIONABLE AIM' : 'PICK YOUR SPOT', 'Release to send it', chargeKind === 'throwSpear' ? 'A spear knocks a mate’s catch loose. Six seconds between throws.' : 'A longer cast gives the crocs more time to notice.');
   else if (view.weapon === 'spear') setFishText(`${p.inventory?.spear || 0} SPEARS IN THE BAG`, p.spearReadyAt > snapshot.time ? `Ready in ${Math.ceil(p.spearReadyAt - snapshot.time)}s` : 'Hold left mouse to throw', '1 returns to your rod. B shops at an esky.');
   else if (held) setFishText(stake ? `${cashout} VB · STILL UNBANKED` : 'THAT ONE COUNTS', atEsky ? 'Press E to trade for beer' : 'Get it to the esky', 'R risks the haul for a bigger next catch. G throws this fish.');
-  else if (fish?.state === 'hooked') setFishText(`${fish.species.toUpperCase()} ON THE LINE`, tension > .8 ? 'Ease off! Your line’s cooking.' : 'Hold to reel. Move to steer.', 'Drag it towards a mate. Watch for the wake.');
+  else if (fish?.state === 'hooked') setFishText(`${fish.species.toUpperCase()} ON THE LINE`, tension > .8 ? 'Ease off! Your line’s cooking.' : !isAtFishingEdge(p) ? 'Step right to the water’s edge' : 'Hold to reel. Watch for crocs.', !isAtFishingEdge(p) ? 'You must stand at the bank or crossing edge to land it.' : 'You’re close enough to land it. The crocs can reach you too.');
   else if (fish?.state === 'casting') setFishText('LOOK AT THAT CAST', 'Here comes trouble', 'Watch your lure hit the water.');
   else if (fish?.state === 'waiting') setFishText('LURE IN THE WATER', 'Wait for the bite…', 'There’s something out there. Probably a fish.');
   else if (stake) setFishText(`${stake} VB AT STAKE · NEXT CATCH ×${multiplier.toFixed(1)}`, 'Another cast. Bigger payout.', atEsky ? 'Hold left mouse to cast, or E to secure the haul.' : 'Hold left mouse to cast. An esky banks the haul.');
-  else setFishText('THE RIVER’S OPEN', 'Hold left mouse to cast', 'Aim across the water. Q throws chum.');
+  else setFishText('FISH. BIFF. FLEE.', 'Cast a line. Start a fight.', 'F slaps · Space punches · C barges · E steals fish');
   const threat = !captured && snapshot.crocs.find(c => c.targetPlayerId === localId && ['windup','lunge'].includes(c.state));
   ui.threat.hidden = !threat;
   if (threat) {
@@ -284,7 +298,7 @@ function renderScores() {
   ui['score-list'].replaceChildren();
   for (const [index, player] of [...(snapshot?.players || [])].sort((a,b) => b.beer - a.beer).entries()) {
     const row = document.createElement('li'), name = document.createElement('span'), score = document.createElement('strong');
-    name.textContent = `${index + 1}. ${player.name}${player.isBot ? ' · LOCAL' : ''}`; score.textContent = player.beer; row.className = player.id === localId ? 'self' : player.isBot ? 'local-angler' : ''; row.append(name, score); ui['score-list'].append(row);
+    name.textContent = `${index + 1}. ${player.name}${player.isBot ? ' · LOCAL' : ''}`; score.textContent = `${player.beer} VB`; row.title = `${player.brawlHits || 0} hits · ${player.fishSteals || 0} fish stolen`; row.className = player.id === localId ? 'self' : player.isBot ? 'local-angler' : ''; row.append(name, score); ui['score-list'].append(row);
   }
 }
 function showScores(open) { ui.scoreboard.hidden = !open; resetInput(); if (open) { renderScores(); releaseMouse(); } }
@@ -335,8 +349,8 @@ window.addEventListener('keydown', (event) => {
   const slots = { Digit1: 'rod', Digit2: 'spear', Digit3: 'turbo', Digit4: 'winch', Digit5: 'repellent' };
   if (slots[event.code]) { if (!event.repeat) useSlot(slots[event.code]); return; }
   keys.add(event.code); if (event.repeat) return; sendInput();
-  const actions = { KeyQ: 'chum', KeyF: 'slap', Space: 'punch', KeyG: 'throwFish', KeyE: 'interact', KeyX: 'cut', KeyR: 'riskCatch' };
-  if (actions[event.code]) { action(actions[event.code]); if (event.code === 'KeyF' || event.code === 'Space') { view.slap = 1; audio.splash(.1, .15, 2200); } }
+  const actions = { KeyQ: 'chum', KeyF: 'slap', Space: 'punch', KeyC: 'shove', KeyG: 'throwFish', KeyE: 'interact', KeyX: 'cut', KeyR: 'riskCatch' };
+  if (actions[event.code]) { action(actions[event.code]); if (['KeyF', 'Space', 'KeyC'].includes(event.code)) { view.slap = 1; audio.splash(.1, .15, 2200); } if (event.code === 'KeyG') view.throwPulse = 1; }
 });
 window.addEventListener('keyup', (event) => { keys.delete(event.code); if (connected) sendInput(); });
 window.addEventListener('blur', resetInput);
@@ -344,6 +358,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) reset
 $('how-button').addEventListener('click', showHelp); $('pause-how').addEventListener('click', showHelp); $('close-help').addEventListener('click', closeHelp);
 $('menu-button').addEventListener('click', () => setPause(true)); $('resume-button').addEventListener('click', () => setPause(false));
 $('camera-button').addEventListener('click', toggleCamera);
+$('room-npcs').addEventListener('change', event => send({ type: 'roomSettings', npcAnglers: event.target.checked }));
+$('shove-button').addEventListener('click', () => { if (active()) { action('shove'); view.slap = 1; } });
 $('bag-button').addEventListener('click', () => openBag('inventory')); $('shop-button').addEventListener('click', () => openBag('shop')); $('close-bag').addEventListener('click', closeBag);
 document.querySelectorAll('[data-slot]').forEach(button => button.addEventListener('click', () => useSlot(button.dataset.slot)));
 $('close-scores').addEventListener('click', () => { showScores(false); captureMouse(); });
@@ -367,12 +383,14 @@ function frame(now) {
   view.castCharge = chargingAt ? Math.min(1, (now - chargingAt) / 600) : 0;
   view.castReleaseAge = Math.min(999, (now - lastCastReleaseAt) / 1000);
   view.throwPulse = Math.max(0, view.throwPulse - dt * 4);
+  view.impact = Math.max(0, (view.impact || 0) - dt * 3);
   view.slap = Math.max(0, view.slap - dt * 3.2); view.reeling = active() && view.weapon === 'rod' && mouseDown && !!me()?.fishId && !castWasCharge;
   if (connected && now - lastInput > 33) { sendInput(); lastInput = now; }
   view.predictedPosition = connected ? prediction.update(currentInput(), dt, now) : null;
   if (connected && now - lastHud > 80) { updateHUD(); lastHud = now; }
   if (toastUntil && now > toastUntil) { ui.toast.hidden = true; toastUntil = 0; }
   if (damageUntil && now > damageUntil) { document.body.classList.remove('hit'); damageUntil = 0; }
+  if (brawlPopUntil && now > brawlPopUntil) { $('brawl-pop').hidden = true; brawlPopUntil = 0; }
   audio.update(now / 1000, view.reeling, me()?.lifeState || 'active');
   try { world?.update(snapshot, localId, view, dt); } catch (error) { console.error('Render error', error); return; }
   requestAnimationFrame(frame);

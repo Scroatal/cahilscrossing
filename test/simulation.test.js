@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { isAtFishingEdge } from '../shared/movement.js';
 import { Box3, Vector3 } from 'three';
 import { makeVehicle } from '../src/models.js';
 import { createSimulation } from '../server/simulation.js';
@@ -24,7 +25,7 @@ test('cast, manage tension, physically land a fish, then trade its real value on
     let reel = true;
     for (let i = 0; i < 1200 && !p.heldFishId && p.fishId; i++) {
       if (p.tension > 0.72) reel = false; if (p.tension < 0.24) reel = true;
-      sim.input(p.id, { yaw: p.yaw, reeling: reel }); sim.step();
+      sim.input(p.id, { yaw: p.yaw, forward: isAtFishingEdge(p) ? 0 : 1, reeling: reel }); sim.step();
     }
     assert.equal(p.heldFishId, f.id, `Fish should land; distance=${Math.hypot(f.x - p.x, f.z - p.z)} tension=${p.tension} state=${f.state}`);
     assert.equal(f.state, 'held'); assert.equal(p.fishId, null);

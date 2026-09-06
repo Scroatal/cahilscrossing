@@ -64,10 +64,11 @@ test('public room limit allows shared multiplayer but rejects extra rooms and re
     socket.once('open', () => socket.send(JSON.stringify({ type: 'join', name: 'Test fisher', room })));
     return { socket, message: await reply };
   }
-  const one = await joinRoom('mates'), two = await joinRoom('mates');
+  const one = await joinRoom(undefined), two = await joinRoom('flesh');
   assert.equal(one.message.type, 'welcome'); assert.equal(two.message.type, 'welcome');
+  assert.equal(one.message.room, 'flesh', 'missing join code defaults to the shared flesh room');
   assert.match((await joinRoom('other')).message.message, /camps are busy/);
-  assert.match((await joinRoom('mates')).message.message, /room is full/);
+  assert.match((await joinRoom('flesh')).message.message, /room is full/);
   await Promise.all([one, two].map(({ socket }) => new Promise(resolve => { socket.once('close', resolve); socket.close(); })));
   // A same-host HTTP round trip lets the server process both close frames.
   await request(game, '/api/health');

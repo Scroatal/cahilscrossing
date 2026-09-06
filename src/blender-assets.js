@@ -109,7 +109,7 @@ export function animateBlenderActor(root, state, dt, moving = false, serverTime 
   const d = root.userData;
   if (d.bones.Spine) {
     const life = state.lifeState || state.state;
-    const clip = ['grabbed','dragged','submerged','grab','drag'].includes(life) ? 'grabbed' : state.counterUntil>serverTime ? 'slap' :
+    const clip = ['grabbed','dragged','submerged','grab','drag'].includes(life) || state.stunUntil > serverTime ? 'grabbed' : state.counterUntil>serverTime ? 'slap' :
       state.activity === 'celebrating' ? 'celebrate' : ['panicking','scrambling'].includes(state.activity) ? 'panic' :
       Math.hypot(state.vx || 0, state.vz || 0) > 4 ? 'run' : moving ? 'walk' : state.reeling ? 'reel' : 'idle';
     tickAsset(root, dt, clip);

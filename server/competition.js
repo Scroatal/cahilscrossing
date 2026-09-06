@@ -1,6 +1,7 @@
 import { ESKIES } from '../shared/constants.js';
 import { SHOP_ITEMS } from '../shared/items.js';
 import { RIVER_ROCKS } from '../shared/river-rocks.js';
+import { isAtFishingEdge } from '../shared/movement.js';
 
 const names = ['Mick', 'Kel', 'Dazza', 'Trev', 'Shaz', 'Bazza'];
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -51,18 +52,18 @@ export class Competition {
       const east = i % 2 === 1, row = Math.floor(i / 2), z = (east ? -1 : 1) * (8 + (row % 3) * 12);
       const x = (east ? 1 : -1) * (19.5 + Math.floor(row / 3) * 1.5), id = `bot-${sim.room}-${i}`;
       const player = sim.addPlayer(id, names[i % names.length] + (i >= names.length ? ` ${Math.floor(i / names.length) + 1}` : ''), { isBot: true, spawnX: x, spawnZ: z });
-      if (player) this.brains.set(id, { id, index: i, side: east ? 1 : -1, spot: { x, z }, riverYaw: east ? -Math.PI / 2 : Math.PI / 2,
+      if (player) this.brains.set(id, { id, index: i, side: east ? 1 : -1, spot: { x: (east ? 1 : -1) * 18.4, z }, riverYaw: east ? -Math.PI / 2 : Math.PI / 2,
         nextInputAt: sim.time + 0.75 + i * 0.8, nextActionAt: 0, reeling: false, seq: 0, nextSpotAt: sim.time + 13 + i * 2,
         nextPanicAt: 0, panicUntil: 0, celebrateUntil: 0, previousCatches: 0, previousBeer: 0, spotChanges: 0 });
     }
   }
 
-  input(p, brain, { target, yaw = brain.riverYaw, reeling = false, stop = false } = {}) {
+  input(p, brain, { target, yaw = brain.riverYaw, reeling = false, stop = false, arrivalDistance = 0.3 } = {}) {
     const destination = target;
     if (target && !stop) target = bankWaypoint(p, target);
     const remaining = target ? distance(p, target) : 0;
     if (target && remaining > 0.02) yaw = Math.atan2(target.x - p.x, -(target.z - p.z));
-    this.sim.input(p.id, { yaw, pitch: -0.04, forward: !stop && remaining > (target === destination ? 0.3 : 0.035) ? Math.min(1, remaining / 1.15) : 0, strafe: 0, reeling, seq: ++brain.seq });
+    this.sim.input(p.id, { yaw, pitch: -0.04, forward: !stop && remaining > (target === destination ? arrivalDistance : 0.035) ? Math.min(1, remaining / 1.15) : 0, strafe: 0, reeling, seq: ++brain.seq });
   }
 
   // Only real loose fish and physical loot on this bank are worth a cheeky detour.
@@ -77,7 +78,7 @@ export class Competition {
     const locations = [8, 17, 27, 38];
     brain.spotChanges++;
     const z = -brain.side * locations[(Math.floor(brain.index / 2) + brain.spotChanges) % locations.length];
-    brain.spot = { x: brain.side * (19.5 + Math.floor(brain.index / 6) * 1.5), z };
+    brain.spot = { x: brain.side * 18.4, z };
     brain.nextSpotAt = this.sim.time + 18 + brain.index * 0.7;
   }
 
@@ -99,6 +100,20 @@ export class Competition {
       }
       if (sim.time < brain.panicUntil) { p.activity = 'panicking'; p.emote = ['Yeah, nah!', 'Every fisho for themselves!', 'That log moved!'][brain.index % 3]; this.input(p, brain, { target: brain.panicTarget }); continue; }
 
+      const offender = sim.time < p.retaliateUntil ? sim.players.get(p.brawledBy) : null;
+      if (offender && sim.brawl.vulnerable(offender) && distance(p, offender) < 3 && sim.time >= brain.nextActionAt) {
+        p.activity = 'scrapping'; p.emote = 'You want a piece?';
+        this.input(p, brain, { stop: true, yaw: Math.atan2(offender.x - p.x, -(offender.z - p.z)) });
+        sim.action(p.id, { kind: brain.index % 2 ? 'slap' : 'punch' }); brain.nextActionAt = sim.time + 0.8; continue;
+      }
+      const rival = !p.heldFishId && !p.fishId ? [...sim.players.values()].find(other => other.id !== p.id && other.heldFishId && other.x * brain.side > 18.35 && distance(p, other) < 4.5 && sim.brawl.vulnerable(other)) : null;
+      if (rival) {
+        p.activity = 'scrambling'; p.emote = 'That fish looks like mine!';
+        this.input(p, brain, { target: rival, arrivalDistance: 1.5 });
+        if (distance(p, rival) < 2.5 && sim.time >= brain.nextActionAt) { sim.action(p.id, { kind: 'interact' }); brain.nextActionAt = sim.time + 0.8; }
+        continue;
+      }
+
       let target = brain.spot;
       if (p.heldFishId || p.atRisk > 0) {
         target = [...ESKIES].sort((a, b) => distance(a, p) - distance(b, p))[0];
@@ -110,7 +125,8 @@ export class Competition {
       if (p.fishId) {
         const fish = sim.fish.get(p.fishId); let reeling = false;
         if (fish?.state === 'hooked') { if (p.tension > 0.67) brain.reeling = false; if (p.tension < 0.24) brain.reeling = true; reeling = brain.reeling; }
-        p.activity = fish?.state === 'hooked' ? 'reeling' : 'fishing'; this.input(p, brain, { reeling }); continue;
+        p.activity = fish?.state === 'hooked' ? 'reeling' : 'fishing';
+        this.input(p, brain, { reeling, target: isAtFishingEdge(p) ? undefined : brain.spot, arrivalDistance: 0.08 }); continue;
       }
       const prize = this.opportunity(p, brain);
       if (prize) {
@@ -120,11 +136,11 @@ export class Competition {
       }
       if (sim.time >= brain.nextSpotAt) this.chooseSpot(brain);
       target = brain.spot; p.activity = 'jogging'; p.emote = distance(p, target) > 3 ? ['Fish are over here!', 'Move over, amateurs!', 'Secret spot, mate!'][brain.index % 3] : '';
-      if (distance(p, target) < 0.65 && sim.time >= brain.nextActionAt) {
+      if (distance(p, target) < 0.22 && isAtFishingEdge(p) && sim.time >= brain.nextActionAt) {
         this.input(p, brain, { stop: true });
         if (sim.action(p.id, { kind: 'cast', power: 0.22 + (brain.index % 3) * 0.07 })) p.activity = 'fishing';
         brain.nextActionAt = sim.time + 1.2;
-      } else this.input(p, brain, { target });
+      } else this.input(p, brain, { target, arrivalDistance: 0.08 });
     }
   }
   removePlayer(id) { this.brains.delete(id); }
