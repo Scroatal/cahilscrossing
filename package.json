@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "node scripts/dev.js",
     "server": "node server/index.js",
+    "host": "node scripts/host.js",
     "build": "node scripts/build.js",
     "preview": "vite preview --host 0.0.0.0 --port 5173",
     "test": "node --test test/*.test.js",

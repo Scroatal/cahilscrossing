@@ -4,7 +4,7 @@ A playable desktop browser prototype of the Top End fishing party concept. Built
 
 ![Original Blender character, fish, crocodile and equipment models](art/previews/blender-asset-showcase.png)
 
-This repository contains the game source and editable art. Run it locally using the instructions below; a public multiplayer game server has not been deployed.
+This repository contains the game source and editable art. Run it locally using the instructions below, or use the public playtest launcher to share a temporary HTTPS link from your own PC. No dedicated hosted game service is provided by this repository.
 
 ## Blender assets
 
@@ -32,6 +32,34 @@ npm run dev
 Open <http://localhost:5173>. Alternatively run `./Start-Fishing.ps1`. Enter a name and party code, then **Wet a line**. A new code creates a new room; an existing code joins that room.
 
 Keep the terminal running. Ctrl+C stops both the web and game servers. If Codex has already started the background host, `./Stop-Fishing.ps1` stops that recorded project host before a fresh launch. Ports are 5173 (web) and 8787 (game backend). The web server proxies the game connection, so players only need the web address.
+
+## Public playtest from a Windows PC
+
+Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) and make sure `cloudflared` is on PATH. Then run:
+
+```powershell
+./Start-Public-Fishing.ps1
+```
+
+The launcher builds the game and starts a separate background host on `127.0.0.1:8788`, with a temporary Cloudflare Quick Tunnel. The HTTPS share URL appears in `.runtime/public-host.json` and `.runtime/public-host.log` after the tunnel starts. The default share URL selects the `cahills` room. This playtest starts with **one room, eight human slots and six AI anglers**; all players should use the same share link. The normal local game still defaults to sixteen human slots. Higher settings are available with `-MaxPlayers` and `-MaxRooms`, but require testing against the host's upload bandwidth and CPU capacity.
+
+Keep the PC awake and connected to the internet. The host does not start automatically after a reboot. To take it offline:
+
+```powershell
+./Stop-Public-Fishing.ps1
+```
+
+Restarting the tunnel generates a new address. Scores and rooms are session-only. Quick Tunnels are temporary testing services without an uptime guarantee; use a named tunnel and your own domain for a stable address. This launcher uses its own empty tunnel configuration and changes no existing named tunnels, DNS, router forwarding or firewall rules. The tunnel publishes only the built files in `dist/`, `/ws` and `/api/health`; the development server and project source directories are not served.
+
+`npm run host` runs just the built game and backend on loopback port 8788, without starting a tunnel. `PORT`, `MAX_PLAYERS`, `MAX_ROOMS` and `NPC_ANGLERS` configure that host. Stop it before rebuilding its `dist/` files.
+
+An optional final argument sends the load smoke through an existing public host. Run this on an otherwise empty test room, using that host's configured player and NPC counts:
+
+```powershell
+npm run load-test -- 8 12 6 "https://your-playtest-host.example/?room=cahills"
+```
+
+See [PUBLIC-HOSTING.md](PUBLIC-HOSTING.md) for validation evidence and operating limits.
 
 ## Controls
 
@@ -83,7 +111,7 @@ Rooms default to **16 players**. There is no four-player ceiling. For a differen
 ./Start-Fishing.ps1 -MaxPlayers 32
 ```
 
-Higher configured counts are test targets, not proven performance guarantees. No internet hosting, public relay, Steam integration or voice chat has been deployed. LAN access from another device can depend on the host's existing firewall configuration; no firewall or router rules are changed by this project.
+Higher configured counts are test targets, not proven performance guarantees. The public launcher above supports temporary internet playtests; Steam integration and voice chat are not implemented. LAN access from another device can depend on the host's existing firewall configuration; no firewall or router rules are changed by this project.
 
 Six local AI competitors join each room without using human player slots. They use the same casting, fish physics, tension, movement, banking and crocodile encounters as human anglers. They appear as LOCAL on the beer scoreboard. Set `NPC_ANGLERS=0` in the server environment to turn them off for an empty river. Rooms are removed when their last human leaves.
 

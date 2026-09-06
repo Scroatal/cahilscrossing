@@ -6,20 +6,23 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { Simulation, initializePhysics } from './simulation.js';
 import { DEFAULT_MAX_PLAYERS, TICK_RATE, SNAPSHOT_RATE } from '../shared/constants.js';
 
-export async function createGameServer({ port = Number(process.env.PORT) || 8787, host = '0.0.0.0', maxPlayers = Number(process.env.MAX_PLAYERS) || DEFAULT_MAX_PLAYERS, npcCount = process.env.NPC_ANGLERS === undefined ? 6 : Number(process.env.NPC_ANGLERS) } = {}) {
+export async function createGameServer({ port = Number(process.env.PORT) || 8787, host = '0.0.0.0', maxPlayers = Number(process.env.MAX_PLAYERS) || DEFAULT_MAX_PLAYERS, npcCount = process.env.NPC_ANGLERS === undefined ? 6 : Number(process.env.NPC_ANGLERS), maxRooms = 32, requestHandler = null } = {}) {
   await initializePhysics();
   maxPlayers = Number.isFinite(maxPlayers) ? Math.max(2, Math.min(128, Math.floor(maxPlayers))) : DEFAULT_MAX_PLAYERS;
   npcCount = Number.isFinite(npcCount) ? Math.max(0, Math.min(16, Math.floor(npcCount))) : 6;
+  maxRooms = Number.isFinite(maxRooms) ? Math.max(1, Math.min(32, Math.floor(maxRooms))) : 32;
   const rooms = new Map(), clients = new Map(); let closing = false;
   const server = http.createServer((req, res) => {
     if (req.url?.split('?')[0] === '/api/health') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.sim.humanCount(), 0), npcPlayers: [...rooms.values()].reduce((n, r) => n + r.sim.players.size - r.sim.humanCount(), 0), npcCount, maxPlayers, tickRate: TICK_RATE, physics: 'Rapier 3D', version: '0.3.0' }));
-    } else { res.writeHead(404); res.end('Not found'); }
+      res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.sim.humanCount(), 0), npcPlayers: [...rooms.values()].reduce((n, r) => n + r.sim.players.size - r.sim.humanCount(), 0), npcCount, maxPlayers, maxRooms, tickRate: TICK_RATE, physics: 'Rapier 3D', version: '0.3.0' }));
+    } else if (requestHandler) requestHandler(req, res);
+    else { res.writeHead(404); res.end('Not found'); }
   });
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
   server.on('upgrade', (req, socket, head) => {
     if (req.url?.split('?')[0] !== '/ws') { socket.destroy(); return; }
+    if (clients.size >= maxRooms * maxPlayers + 8) { socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n'); return; }
     wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
   });
   const send = (ws, data) => { if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 512 * 1024) ws.send(JSON.stringify(data)); };
@@ -36,7 +39,7 @@ export async function createGameServer({ port = Number(process.env.PORT) || 8787
       if (msg.type === 'join') {
         if (client.room) { send(ws, { type: 'error', message: 'Already joined a room.' }); return; }
         const room = (typeof msg.room === 'string' ? msg.room : 'crossing').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 28) || 'crossing';
-        if (!rooms.has(room)) { if (rooms.size >= 32) { send(ws, { type: 'error', message: 'All river camps are busy. Try an existing room.' }); return; } rooms.set(room, { sim: new Simulation({ room, maxPlayers, npcCount }), lastActive: now }); }
+        if (!rooms.has(room)) { if (rooms.size >= maxRooms) { send(ws, { type: 'error', message: 'All river camps are busy. Try an existing room.' }); return; } rooms.set(room, { sim: new Simulation({ room, maxPlayers, npcCount }), lastActive: now }); }
         const state = rooms.get(room), name = typeof msg.name === 'string' ? msg.name : 'Fisho';
         const player = state.sim.addPlayer(client.id, name);
         if (!player) { send(ws, { type: 'error', message: `That room is full (${maxPlayers} players). Choose another room.` }); return; }

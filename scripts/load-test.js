@@ -3,10 +3,12 @@ import { performance } from 'node:perf_hooks';
 import WebSocket from 'ws';
 import { createGameServer } from '../server/index.js';
 
-// This measures local server/network simulation only; it does not measure browser rendering.
+// An optional URL exercises a running host. Neither mode measures browser rendering.
 const clientsRequested = Number(process.argv[2] ?? 16);
 const durationSeconds = Number(process.argv[3] ?? 12);
 const npcCount = Number(process.argv[4] ?? 6);
+const remoteUrl = process.argv[5] ? new URL(process.argv[5]) : null;
+if (remoteUrl && !['http:', 'https:'].includes(remoteUrl.protocol)) throw new Error('Host URL must use HTTP or HTTPS.');
 if (!Number.isInteger(clientsRequested) || clientsRequested < 2 || clientsRequested > 128) {
   throw new Error('Client count must be an integer between 2 and 128.');
 }
@@ -15,7 +17,9 @@ if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds 
 }
 if (!Number.isInteger(npcCount) || npcCount < 0 || npcCount > 16) throw new Error('NPC count must be between 0 and 16.');
 
-const game = await createGameServer({ port: 0, host: '127.0.0.1', maxPlayers: clientsRequested, npcCount });
+const game = remoteUrl ? null : await createGameServer({ port: 0, host: '127.0.0.1', maxPlayers: clientsRequested, npcCount });
+const socketUrl = remoteUrl ? `${remoteUrl.protocol === 'https:' ? 'wss:' : 'ws:'}//${remoteUrl.host}/ws` : `ws://127.0.0.1:${game.port}/ws`;
+const testRoom = remoteUrl?.searchParams.get('room') || 'party-load-test';
 const clients = [];
 let driveTimer;
 let worldError;
@@ -27,12 +31,12 @@ function inspectNumbers(value) {
 
 try {
   await Promise.all(Array.from({ length: clientsRequested }, (_, index) => new Promise((resolve, reject) => {
-    const socket = new WebSocket(`ws://127.0.0.1:${game.port}/ws`);
+    const socket = new WebSocket(socketUrl);
     const record = { socket, snapshots: 0, bytes: 0, id: null, maxPlayersSeen: 0, maxHumansSeen: 0, maxNpcsSeen: 0, last: null, firstTime: null, lastTime: null };
     clients.push(record);
-    const timeout = setTimeout(() => reject(new Error(`Client ${index} did not join`)), 5000);
+    const timeout = setTimeout(() => reject(new Error(`Client ${index} did not join`)), remoteUrl ? 15000 : 5000);
     socket.once('error', reject);
-    socket.once('open', () => socket.send(JSON.stringify({ type: 'join', name: `Load ${index + 1}`, room: 'party-load-test' })));
+    socket.once('open', () => socket.send(JSON.stringify({ type: 'join', name: `Load ${index + 1}`, room: testRoom })));
     socket.on('message', (data) => {
       try {
         const message = JSON.parse(data.toString());
@@ -105,11 +109,11 @@ try {
     };
   });
   const maxClockDriftSeconds = Math.max(...timings.map((timing) => timing.drift));
-  assert.ok(maxClockDriftSeconds < 0.2, `loaded server clock drift must remain below 0.2s; actual=${maxClockDriftSeconds}`);
+  if (!remoteUrl) assert.ok(maxClockDriftSeconds < 0.2, `loaded server clock drift must remain below 0.2s; actual=${maxClockDriftSeconds}`);
   const npcs = clients[0].last.players.filter((entry) => entry.isBot);
   if (durationSeconds >= 10) assert.ok(npcs.every((entry) => entry.casts > 0), 'every NPC must begin actual fishing during a longer smoke test');
   console.log(JSON.stringify({
-    result: 'PASS', scope: 'local server and WebSocket simulation; browser rendering unmeasured',
+    result: 'PASS', scope: remoteUrl ? 'public WebSocket path from this workstation; remote player latency and browser rendering unmeasured' : 'local server and WebSocket simulation; browser rendering unmeasured',
     clients: clientsRequested, humanPlayers: clientsRequested, npcPlayers: npcCount,
     totalPlayers: clientsRequested + npcCount, seconds: Number(elapsed.toFixed(2)),
     totalSnapshots, minSnapshotsPerClient: Math.min(...clients.map((record) => record.snapshots)),
@@ -117,6 +121,7 @@ try {
     totalOutboundKiB: Math.round(totalBytes / 1024),
     minObservedSnapshotsPerSecond: Number(Math.min(...timings.map((timing) => timing.rate)).toFixed(2)),
     maxClockDriftSeconds: Number(maxClockDriftSeconds.toFixed(4)),
+    timingNote: remoteUrl ? 'Arrival timing includes network jitter; this is not an isolated server-clock measurement.' : 'Local arrival timing.',
     npcCasts: npcs.reduce((sum, entry) => sum + entry.casts, 0),
     npcsActivelyFishing: npcs.filter((entry) => entry.casts > 0).length,
     allPlayersVisible: true, allWorldNumbersFinite: true,
@@ -124,5 +129,5 @@ try {
 } finally {
   clearInterval(driveTimer);
   for (const record of clients) record.socket.terminate();
-  await game.close();
+  await game?.close();
 }
