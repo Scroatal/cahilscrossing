@@ -1,0 +1,31 @@
+name: ACS package tests
+on:
+  pull_request:
+    paths:
+      - "**/package-lock.json"
+      - "**/package.json"
+      - ".github/workflows/acs-package-tests.yml"
+    branches: ['main']
+permissions:
+  contents: read
+jobs:
+  test-packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: '.'
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm --ignore-scripts run test
+      - run: npm --ignore-scripts run build
